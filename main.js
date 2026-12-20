@@ -623,6 +623,43 @@ function cellText(getLine, table, row, col) {
   return cell ? getLine(entry.line).slice(cell.from, cell.to) : '';
 }
 
+/* Is this what the table looks like once drawn? Only letters and digits
+   count, and only that the drawn ones occur in the text in this order: the
+   text also has the signs, link targets and tags that are not drawn. */
+function isDrawnAs(getLine, table, drawn) {
+  const letters = (text) => text.toLowerCase().match(/[\p{L}\p{N}]/gu) || [];
+  if (drawn.length !== table.rows.length) return false;
+  if (drawn[0].length !== table.rows[0].cells.length) return false;
+  return drawn.every((cells, row) =>
+    cells.every((text, col) => {
+      const source = letters(cellText(getLine, table, row, col).replace(MARK_RE, ''));
+      let at = -1;
+      return letters(text).every((letter) => (at = source.indexOf(letter, at + 1)) >= 0);
+    })
+  );
+}
+
+/* The text of a drawn cell, without what Obsidian puts there in its own
+   characters: formulas, the numbers of footnotes, embedded notes. */
+function drawnText(cellEl) {
+  const copy = cellEl.cloneNode(true);
+  copy.querySelectorAll('.math, .footnote-ref, .internal-embed').forEach((el) => el.remove());
+  return copy.textContent;
+}
+
+/* Finds the table in the note for each one drawn, given as rows of texts, or
+   null. Counting alone will not do: a note also has tables this plugin does
+   not handle, in quotes or written in HTML, and some that are not drawn. */
+function pairTables(getLine, tables, drawn) {
+  let next = 0;
+  return drawn.map((one) => {
+    const at = tables.findIndex((table, n) => n >= next && isDrawnAs(getLine, table, one));
+    if (at < 0) return null;
+    next = at + 1;
+    return tables[at];
+  });
+}
+
 /* Every cell with its rules. */
 function readCells(getLine, table) {
   return allCells(table).map(({ row, col }) => ({
@@ -2452,10 +2489,10 @@ class TableCategoriesPlugin extends Plugin {
        from the note's text. It also keeps a section as it is when only a
        comment changed, hence the second look on the events below. */
     this.registerMarkdownPostProcessor((el, ctx) => {
-      if (!el.querySelector('table') || el.closest('.cm-table-widget')) return;
+      if (!el.querySelector('table') || el.closest('.cm-table-widget')) return undefined;
       this.sections.set(el, ctx);
       el.classList.add('tc-section');
-      this.paintSection(el);
+      return this.paintSection(el);
     });
     const again = () => this.refreshSoon();
     this.registerEvent(this.app.workspace.on('layout-change', again));
@@ -2540,15 +2577,35 @@ class TableCategoriesPlugin extends Plugin {
     return docs;
   }
 
+  /* Returns a promise if the note has to be read first. */
   paintSection(el) {
     const ctx = this.sections.get(el);
-    const info = ctx && ctx.getSectionInfo(el);
-    if (!info) return;
+    if (!ctx) return undefined;
+    const tableEls = Array.from(el.querySelectorAll('table'));
+    const info = ctx.getSectionInfo(el);
+    if (!info) return this.paintFromNote(ctx.sourcePath, tableEls);
     const lines = info.text.split('\n');
     const getLine = (n) => lines[n];
     const tables = findTables(getLine, lines.length, info.lineStart, info.lineEnd);
-    el.querySelectorAll('table').forEach((tableEl, n) => {
+    tableEls.forEach((tableEl, n) => {
       if (tables[n]) paint(tableEl, tableEl, getLine, tables[n]);
+    });
+    return undefined;
+  }
+
+  /* For a PDF Obsidian draws the whole note in one go and does not say which
+     lines a table came from. It waits for this before it prints. */
+  async paintFromNote(path, tableEls) {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file) return;
+    const drawn = tableEls.map((tableEl) =>
+      Array.from(tableEl.rows, (rowEl) => Array.from(rowEl.cells, drawnText))
+    );
+    const lines = (await this.app.vault.cachedRead(file)).split('\n');
+    const getLine = (n) => lines[n];
+    const tables = findTables(getLine, lines.length, 0, lines.length - 1);
+    pairTables(getLine, tables, drawn).forEach((table, n) => {
+      if (table) paint(tableEls[n], tableEls[n], getLine, table);
     });
   }
 

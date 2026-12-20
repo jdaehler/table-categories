@@ -116,8 +116,8 @@ It needs Obsidian 1.12.0 or newer.
 
 ## Not tested yet
 
-The plugin was built and tested on a Mac. Phones and tablets, PDF export and
-notes opened in a window of their own have not been tested.
+The plugin was built and tested on a Mac. Phones and tablets have not been
+tested.
 
 ## License
 
