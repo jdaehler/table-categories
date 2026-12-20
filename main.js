@@ -1015,6 +1015,45 @@ function keepBehindMarks(text, changes) {
   return { changes: moved.map((change) => ({ ...change, insert: '' })), shifts: [] };
 }
 
+/* Obsidian's buttons for bold, italic and the like work on the word next to
+ * the cursor. With the cursor in front of a mark they find no word and set an
+ * empty pair of signs, "****", for whatever is typed next. This is what the
+ * same button does without the mark: the signs go around the first word, or
+ * away again if they are there.
+ *
+ * Returns null when the change is something else or no word follows. "cursor"
+ * is a position in the NEW text. */
+function formatBehindMark(text, { from, to, insert }) {
+  const sign = insert.slice(insert.length / 2);
+  if (from !== to || insert !== sign + sign || !/^(?:\*\*?|~~|==|`|\$)$/.test(sign)) return null;
+  const mark = findMarks(text).find((one) => one.from === from);
+  if (!mark) return null;
+  const [, lead, word] = /^(\s*[*~=`$]*)([\p{L}\p{N}_]*)/u.exec(text.slice(mark.to));
+  if (!word) return null;
+
+  const start = mark.to + lead.length;
+  /* One asterisk is italic, two are bold, three are both. */
+  const stars = (/\*+/.exec(lead) || [''])[0].length;
+  const on = { '*': stars % 2 === 1, '**': stars >= 2 }[sign] ?? lead.includes(sign);
+  if (!on) {
+    const end = start + word.length;
+    return {
+      changes: [
+        { from: start, to: start, insert: sign },
+        { from: end, to: end, insert: sign },
+      ],
+      cursor: start + sign.length,
+    };
+  }
+  const open = mark.to + lead.indexOf(sign);
+  const close = text.indexOf(sign, start);
+  if (close < 0) return null;
+  return {
+    changes: [open, close].map((at) => ({ from: at, to: at + sign.length, insert: '' })),
+    cursor: open,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Editor: hiding the marks                                            */
 /* ------------------------------------------------------------------ */
@@ -1096,6 +1135,17 @@ function guardTyping(tr) {
       changes: set,
       selection: { anchor: set.mapPos(kept.cursor, 1) },
       userEvent: tr.isUserEvent('delete') ? 'delete' : 'input',
+      scrollIntoView: true,
+    };
+  }
+
+  const pressed = inCell && tr.isUserEvent('input.type') && changes.length === 1;
+  const format = pressed ? formatBehindMark(text, changes[0]) : null;
+  if (format) {
+    return {
+      changes: tr.startState.changes(format.changes),
+      selection: { anchor: format.cursor },
+      userEvent: 'input.type',
       scrollIntoView: true,
     };
   }
