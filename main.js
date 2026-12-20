@@ -1815,9 +1815,12 @@ class TableWatcher {
     textEl.textContent = content.text || '';
     note.appendChild(textEl);
     content.textEl = textEl;
-    content.actions.forEach(({ label, onClick }, n) => {
+    /* The first one stands out, unless another is marked. */
+    const main = content.actions.find((action) => action.main) || content.actions[0];
+    content.actions.forEach((action) => {
+      const { label, onClick } = action;
       const button = this.addButton(note, { label, text: label, onClick });
-      setClass(button, 'is-main', n === 0);
+      setClass(button, 'is-main', action === main);
     });
     this.placeNote();
     this.schedule();
@@ -2141,7 +2144,8 @@ class TableWatcher {
       text: TEXTS.differs(nameOf(after.category)),
       actions: [
         { label: TEXTS.forAll, onClick: () => this.changeForAll() },
-        { label: TEXTS.onlyHere, onClick: () => this.say(null) },
+        /* The harmless one: the other changes tables nobody is looking at. */
+        { label: TEXTS.onlyHere, main: true, onClick: () => this.say(null) },
       ],
     });
     return true;
