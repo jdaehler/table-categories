@@ -1,0 +1,465 @@
+/* Table Categories
+ *
+ * The repeated class names are on purpose. They outweigh Obsidian's own
+ * table rules, themes and stripe snippets without using !important.
+ */
+
+/* The note stores only the name of a colour. The solid ones are the same in
+   light and dark, each with the text colour that can be read on it. */
+body {
+  --tc-bg-solid-blue: #069df5;
+  --tc-on-solid-blue: #ffffff;
+  --tc-bg-solid-navy: #185fa5;
+  --tc-on-solid-navy: #ffffff;
+  --tc-bg-solid-green: #3b6d11;
+  --tc-on-solid-green: #ffffff;
+  --tc-bg-solid-sand: #fac775;
+  --tc-on-solid-sand: #412402;
+  --tc-bg-solid-silver: #d1d1d1;
+  --tc-on-solid-silver: #2c2c2c;
+  --tc-bg-solid-purple: #534ab7;
+  --tc-on-solid-purple: #ffffff;
+  --tc-bg-solid-graphite: #5e5e5e;
+  --tc-on-solid-graphite: #ffffff;
+}
+
+/* The soft ones have one shade per theme. */
+.theme-light {
+  --tc-bg-yellow: #fff2a3;
+  --tc-bg-green: #cfeac0;
+  --tc-bg-blue: #c5e0fa;
+  --tc-bg-red: #fbcfcf;
+  --tc-bg-purple: #dcd9fb;
+  --tc-bg-gray: #dedede;
+  --tc-fg-red: #a32d2d;
+  --tc-fg-green: #346010;
+  --tc-fg-blue: #175a9c;
+  --tc-fg-orange: #8f4a00;
+  --tc-fg-purple: #534ab7;
+  --tc-fg-gray: #585858;
+}
+
+.theme-dark {
+  --tc-bg-yellow: #6b5d14;
+  --tc-bg-green: #35561f;
+  --tc-bg-blue: #1f4a73;
+  --tc-bg-red: #6e2b2b;
+  --tc-bg-purple: #453f80;
+  --tc-bg-gray: #4a4a4a;
+  --tc-fg-red: #ffb3b3;
+  --tc-fg-green: #b5e07c;
+  --tc-fg-blue: #a6d0fa;
+  --tc-fg-orange: #ffc978;
+  --tc-fg-purple: #cdc8ff;
+  --tc-fg-gray: #bdbdbd;
+}
+
+/* Colours of the header row and the body as a whole, from the category or from
+   the table itself, whatever the theme has for them. They are set on the table. */
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-head-color {
+  --table-header-background: var(--tc-head-bg);
+  --table-header-background-hover: var(--tc-head-bg);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-head-text {
+  --table-header-color: var(--tc-head-fg);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-head-color thead tr th {
+  background-color: var(--tc-head-bg);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-head-text thead tr th {
+  color: var(--tc-head-fg);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-body-color tbody tr {
+  background-color: transparent;
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-body-color tbody tr td {
+  background-color: var(--tc-body-bg);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-body-text tbody tr td {
+  color: var(--tc-body-fg);
+}
+
+/* Laid over the colour of the body, if there is one. */
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-stripes tbody tr:nth-child(even) td {
+  background-color: color-mix(in srgb, rgb(var(--mono-rgb-100)) 8%, var(--tc-body-bg, transparent));
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-lines :is(th, td) {
+  border-width: 0 0 var(--border-width);
+  border-color: var(--table-border-color);
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-lines thead tr th {
+  border-bottom: 2px solid var(--text-normal);
+}
+
+/* The first column takes the same values Obsidian uses for the header row,
+   so it follows every theme and every slider that changes the header. */
+.tc-table.tc-table.tc-table.tc-table.tc-table.tc-head-column tbody tr td:first-child {
+  background-color: var(--table-header-background);
+  color: var(--table-header-color);
+  font-family: var(--table-header-font);
+  font-size: var(--table-header-size);
+  font-weight: var(--table-header-weight);
+  line-height: var(--line-height-tight);
+  border-color: var(--table-header-border-color);
+}
+
+/* A cell coloured by hand beats the header row and the header column. */
+.tc-table.tc-table.tc-table.tc-table.tc-table [class*="tc-bg-"]:is(th, td):nth-child(n):nth-child(n):nth-child(n) {
+  background-color: var(--tc-bg);
+  color: var(--tc-on, var(--text-normal));
+}
+
+.tc-table.tc-table.tc-table.tc-table.tc-table [class*="tc-fg-"]:is(th, td):nth-child(n):nth-child(n):nth-child(n) {
+  color: var(--tc-fg);
+}
+
+.tc-bg-yellow, .tc-swatch-bg-yellow { --tc-bg: var(--tc-bg-yellow); }
+.tc-bg-green, .tc-swatch-bg-green { --tc-bg: var(--tc-bg-green); }
+.tc-bg-blue, .tc-swatch-bg-blue { --tc-bg: var(--tc-bg-blue); }
+.tc-bg-red, .tc-swatch-bg-red { --tc-bg: var(--tc-bg-red); }
+.tc-bg-purple, .tc-swatch-bg-purple { --tc-bg: var(--tc-bg-purple); }
+.tc-bg-gray, .tc-swatch-bg-gray { --tc-bg: var(--tc-bg-gray); }
+
+.tc-bg-solid-blue, .tc-swatch-bg-solid-blue { --tc-bg: var(--tc-bg-solid-blue); --tc-on: var(--tc-on-solid-blue); }
+.tc-bg-solid-navy, .tc-swatch-bg-solid-navy { --tc-bg: var(--tc-bg-solid-navy); --tc-on: var(--tc-on-solid-navy); }
+.tc-bg-solid-green, .tc-swatch-bg-solid-green { --tc-bg: var(--tc-bg-solid-green); --tc-on: var(--tc-on-solid-green); }
+.tc-bg-solid-sand, .tc-swatch-bg-solid-sand { --tc-bg: var(--tc-bg-solid-sand); --tc-on: var(--tc-on-solid-sand); }
+.tc-bg-solid-silver, .tc-swatch-bg-solid-silver { --tc-bg: var(--tc-bg-solid-silver); --tc-on: var(--tc-on-solid-silver); }
+.tc-bg-solid-purple, .tc-swatch-bg-solid-purple { --tc-bg: var(--tc-bg-solid-purple); --tc-on: var(--tc-on-solid-purple); }
+.tc-bg-solid-graphite, .tc-swatch-bg-solid-graphite { --tc-bg: var(--tc-bg-solid-graphite); --tc-on: var(--tc-on-solid-graphite); }
+
+.tc-fg-red, .tc-swatch-fg-red { --tc-fg: var(--tc-fg-red); }
+.tc-fg-green, .tc-swatch-fg-green { --tc-fg: var(--tc-fg-green); }
+.tc-fg-blue, .tc-swatch-fg-blue { --tc-fg: var(--tc-fg-blue); }
+.tc-fg-orange, .tc-swatch-fg-orange { --tc-fg: var(--tc-fg-orange); }
+.tc-fg-purple, .tc-swatch-fg-purple { --tc-fg: var(--tc-fg-purple); }
+.tc-fg-gray, .tc-swatch-fg-gray { --tc-fg: var(--tc-fg-gray); }
+
+/* The cell a format was taken from, and the pointer until it is painted. The
+   repeated name is there to beat Obsidian's own pointer for cells. */
+.tc-table .tc-brush-source {
+  outline: 2px dashed var(--text-normal);
+  outline-offset: -2px;
+}
+
+.tc-brushing.tc-brushing.tc-brushing .cm-table-widget :is(td, th),
+.tc-brushing.tc-brushing.tc-brushing .cm-table-widget :is(td, th) * {
+  cursor: cell;
+}
+
+/* The width of a column, set on its header cell. */
+.tc-table.tc-table.tc-table.tc-table.tc-table .tc-sized {
+  width: var(--tc-width);
+}
+
+/* The grips for it, above the note and below the bar. A short mark shows where
+   to pull, the whole border lights up under the pointer. */
+.tc-grip {
+  position: fixed;
+  z-index: var(--layer-cover);
+  display: none;
+  width: 9px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tc-grip.is-shown {
+  display: block;
+}
+
+.tc-grips.is-off .tc-grip {
+  pointer-events: none;
+}
+
+.tc-grip::before {
+  content: "";
+  position: absolute;
+  top: var(--tc-grip-top);
+  left: 50%;
+  width: 4px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  background-color: var(--interactive-accent);
+  border: 1px solid #ffffff;
+  border-radius: 3px;
+}
+
+.tc-grips:not(.is-off) .tc-grip:hover::before,
+.tc-grip.is-active::before {
+  top: 0;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+@media (pointer: coarse) {
+  .tc-grip {
+    width: 24px;
+  }
+}
+
+/* Some themes enlarge bold text. In a cell that is bold as a whole this would
+   make its row taller than the others. */
+.tc-table .tc-bold strong {
+  font-size: inherit;
+}
+
+/* The bar above the table in use, and the button that opens it. */
+.tc-bar,
+.tc-opener {
+  position: fixed;
+  z-index: var(--layer-popover);
+  display: none;
+  background-color: var(--background-primary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.tc-bar.is-shown,
+.tc-opener.is-shown {
+  display: flex;
+}
+
+.tc-bar {
+  flex-wrap: wrap;
+  width: max-content;
+  gap: var(--size-2-2) var(--size-4-2);
+  padding: var(--size-2-2) var(--size-4-2);
+}
+
+.tc-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+.tc-bar-group + .tc-bar-group {
+  padding-inline-start: var(--size-4-2);
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.tc-bar-label {
+  margin-inline-end: var(--size-2-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+:is(.tc-bar, .tc-opener) button.tc-button {
+  height: 30px;
+  padding: 0 var(--size-4-2);
+  gap: var(--size-2-3);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+:is(.tc-bar, .tc-opener) button.tc-button:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.tc-bar button.tc-button.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.tc-icon {
+  display: flex;
+  --icon-size: var(--icon-s);
+}
+
+.tc-popup-holder {
+  position: relative;
+}
+
+.tc-popup {
+  position: absolute;
+  top: calc(100% + var(--size-2-3));
+  left: 0;
+  z-index: 1;
+  display: none;
+  gap: var(--size-2-3);
+  padding: var(--size-4-2);
+  background-color: var(--background-primary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.is-open > .tc-popup {
+  display: flex;
+}
+
+.is-open > button.tc-button {
+  background-color: var(--background-modifier-hover);
+}
+
+.tc-bar .tc-popup button.tc-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  background-color: var(--tc-bg, var(--tc-fg, transparent));
+  border: var(--border-width) solid var(--background-modifier-border-hover);
+}
+
+.tc-bar .tc-popup button.tc-swatch:hover,
+.tc-bar .tc-popup button.tc-swatch.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.is-open > .tc-palette {
+  display: grid;
+  grid-template-columns: repeat(7, 28px);
+}
+
+.tc-bar .tc-popup button.tc-swatch-none {
+  grid-area: 1 / 7;
+}
+
+/* A long name of a category must not push the bar out of the note. */
+.tc-popup-holder > .tc-button .tc-text {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-bar.is-tight .tc-popup-holder > .tc-button .tc-text {
+  max-width: 96px;
+}
+
+/* The line for questions and answers. In the accent colour, because in the
+   colour of the bar it was lost against the note behind it. A little darker
+   than that and with plain white, or the text would be hard to read. */
+.tc-note {
+  position: fixed;
+  z-index: 2;
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-3);
+  padding: var(--size-2-2) var(--size-4-2);
+  background-color: color-mix(in srgb, var(--interactive-accent) 90%, #000000);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+  color: #ffffff;
+  font-size: var(--font-ui-small);
+}
+
+.tc-note.is-shown {
+  display: flex;
+}
+
+.tc-bar .tc-note button.tc-button {
+  border: var(--border-width) solid #ffffff;
+  color: #ffffff;
+}
+
+.tc-bar .tc-note button.tc-button:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.tc-bar .tc-note button.tc-button.is-main {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: color-mix(in srgb, var(--interactive-accent) 45%, #000000);
+  font-weight: var(--font-medium);
+}
+
+.tc-bar .tc-note button.tc-button.is-main:hover {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.tc-note input[type="text"] {
+  width: 200px;
+  height: 30px;
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+/* The categories. */
+.is-open > .tc-gallery {
+  flex-direction: column;
+  width: 460px;
+}
+
+.tc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--size-2-3);
+  /* Room for the outline of the chosen one, which scrolling would cut off. */
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.tc-bar .tc-popup button.tc-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  height: auto;
+  padding: var(--size-4-2);
+  gap: var(--size-2-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+  white-space: normal;
+}
+
+.tc-bar .tc-popup button.tc-card.is-active {
+  background-color: transparent;
+  color: var(--text-normal);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.tc-bar .tc-popup button.tc-card-new {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+}
+
+.tc-preview {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  --table-border-color: var(--background-modifier-border-focus);
+}
+
+.tc-preview :is(th, td) {
+  height: 9px;
+  padding: 0;
+  border: var(--border-width) solid var(--table-border-color);
+}
+
+/* "No category" shows what a table looks like anyway. */
+.tc-preview th {
+  background-color: var(--table-header-background);
+}
+
+.tc-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+.tc-bar .tc-popup button.tc-remove {
+  display: none;
+  margin-inline-start: auto;
+}
+
+.tc-bar .tc-popup button.tc-remove.is-shown {
+  display: inline-flex;
+}

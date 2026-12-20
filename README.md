@@ -1,0 +1,119 @@
+# Table Categories
+
+Format a table by hand, save its look as a category, and use that category
+for other tables. When you change the category later, every table in it
+changes too.
+
+The tables stay ordinary Markdown tables. You work in Obsidian's normal
+editing view, without writing code.
+
+## Formatting a table
+
+Mark some cells and a small bar appears above the table. Obsidian cannot mark
+a single cell, so for one cell you click into it and then on the palette icon
+at the corner of the table.
+
+The bar has two groups. The buttons under "Cell" work on the cells you marked:
+
+- color of the cell and color of the text
+- bold
+- remove the color again
+- paint the format of one cell onto others, in any table of the same note
+
+The buttons under "Table" work on the table:
+
+- choose a category
+- align the column left, centered or right
+- turn the first column into a header column, which also covers rows you add
+  later
+- remove all formatting
+
+To change the width of a column, put the cursor in the table and drag the edge
+of the column. A double-click on the edge makes the width automatic again.
+
+## Categories
+
+Seven categories are ready to use: Blue, Blue with header column, Gray, Green,
+Sand, Stripes and Lines only. Click "Category" in the bar and pick one. Stripes
+and lines can also be switched on or off for a single table.
+
+To make your own, format a table the way you want it, click "Category", then
+"Save as category", and give it a name. The category keeps the colors of the
+header row and of the other cells, the header column, the stripes and the
+lines. Cells you colored one by one stay as they are in their own table, and so
+do column widths, bold text and alignment.
+
+If you change the look of a table that has a category, the bar asks what you
+mean. "Apply to all" changes the category and with it every other table that
+uses it. "Only here" keeps the change in this one table.
+
+The ready-made categories can be changed the same way. "Reset category" brings
+the original back. If you delete a category of your own, you are first told how
+many tables use it. They then look like plain tables.
+
+A category cannot be renamed yet.
+
+## Using your categories in another vault
+
+Each vault has its own categories. To take yours along, click "Category" and
+then "Copy" in the last row. Open the other vault and click "Paste" in the same
+place. Tables you copy into that vault find their category there.
+
+If a category already exists in the other vault and looks different, you are
+asked which one to keep.
+
+## What is stored in your notes
+
+The plugin writes short comments at the start of a cell:
+
+```
+| %%{tc cat:blue}%%Device | Room                      |
+| ----------------------- | ------------------------- |
+| Lamp                    | %%{tc bg:yellow}%%Kitchen |
+```
+
+Obsidian treats them as comments and leaves them out of the reading view. The
+plugin also hides them while you edit a cell. Because the comment is part of
+the cell, it moves along when you sort the table or move rows and columns.
+
+Bold text and alignment are ordinary Markdown and stay without the plugin.
+Colors, stripes, lines and column widths need it.
+
+The category of a table is stored in its header row. If you delete the column
+that holds it, the table loses its category.
+
+## Privacy
+
+The plugin makes no network requests. There is no telemetry and no account.
+
+Your categories are stored in `data.json` in the plugin's folder inside your
+vault. When you change or delete a category, the plugin counts the tables that
+use it, and for that it reads the notes in your vault that contain a table.
+
+The clipboard is used only when you click "Copy" or "Paste". If it holds
+anything other than copied categories, the plugin says so and does nothing.
+
+## Language
+
+The plugin is in German if Obsidian is set to German, and in English otherwise.
+
+## Installing
+
+Download `main.js`, `manifest.json` and `styles.css` from the
+[latest release](https://github.com/jdaehler/table-categories/releases/latest)
+into `<vault>/.obsidian/plugins/table-categories/`, then turn the plugin on
+under Settings → Community plugins.
+
+It needs Obsidian 1.12.0 or newer.
+
+## Not tested yet
+
+The plugin was built and tested on a Mac. Phones and tablets, PDF export and
+notes opened in a window of their own have not been tested.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+Author: ARPMAN
+Built with AI assistance.
