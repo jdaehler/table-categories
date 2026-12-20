@@ -15,23 +15,22 @@ Mark some cells and a small bar appears above the table. Obsidian cannot mark
 a single cell, so for one cell you click into it and then on the palette icon
 at the corner of the table.
 
-The bar has two groups of symbols. Rest the pointer on one to see its name. The
-buttons under "Cell" work on the cells you marked:
+Rest the pointer on a symbol to see its name. The symbols on the left work on
+the cells you marked:
 
 - background color and text color
 - bold and italic; header cells are bold anyway, there the bold button makes the
   text normal
+- align left, centered or right, always for the whole column
 - clear the formatting, which removes the colors, bold and italic
 - paint the format of one cell onto others with the brush, in any table of the
   same note
 
-The buttons under "Table" work on the table:
+The button next to them shows the category of the table, for example
+"Category: Sand". It opens the categories described below.
 
-- choose a category; the button shows the name of the current one, or "None"
-- align the column left, centered or right
-- turn the first column into a header column, which also covers rows you add
-  later
-- clear the formatting of the whole table
+The eraser at the end clears the formatting of the whole table. If that was a
+mistake, click "Undo" in the line that appears.
 
 ![The bar above a table, with the colors open](screenshots/bar.png)
 
@@ -42,7 +41,10 @@ of the column. A double-click on the edge makes the width automatic again.
 
 Seven categories are ready to use: Blue, Blue with header column, Gray, Green,
 Sand, Stripes and Lines only. Click the category button in the bar and pick one.
-Stripes and lines can also be switched on or off for a single table.
+
+Below them you can switch the header column, stripes and lines on or off for a
+single table. A header column makes the first column look like the header row,
+also in rows you add later.
 
 ![The categories to choose from](screenshots/categories.png)
 
@@ -119,8 +121,9 @@ It needs Obsidian 1.12.0 or newer.
 
 ## Not tested yet
 
-The plugin was built and tested on a Mac. Phones and tablets have not been
-tested.
+The plugin was built and tested on a Mac and tried briefly on an iPhone. The
+tablet layout has only been checked on a Mac, not on an iPad. Windows, Linux and
+Android have not been tested.
 
 ## License
 
