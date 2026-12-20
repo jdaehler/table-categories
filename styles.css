@@ -237,6 +237,10 @@ body {
   padding: var(--size-2-2) var(--size-4-2);
 }
 
+.tc-bar-row {
+  display: contents;
+}
+
 .tc-bar-group {
   display: flex;
   flex-wrap: wrap;
@@ -297,7 +301,7 @@ body {
   box-shadow: var(--shadow-s);
 }
 
-.is-open > .tc-popup {
+.tc-popup.is-open {
   display: flex;
 }
 
@@ -320,7 +324,7 @@ body {
   outline-offset: 1px;
 }
 
-.is-open > .tc-palette {
+.tc-palette.is-open {
   display: grid;
   grid-template-columns: repeat(7, 28px);
 }
@@ -391,7 +395,7 @@ body {
 }
 
 /* The categories. */
-.is-open > .tc-gallery {
+.tc-gallery.is-open {
   flex-direction: column;
   width: 460px;
 }
@@ -462,4 +466,48 @@ body {
 
 .tc-bar .tc-popup button.tc-remove.is-shown {
   display: inline-flex;
+}
+
+/* On a phone the bar is a single row that moves sideways under the finger. In
+   several rows it left hardly anything of the note above the keyboard. */
+.is-phone .tc-bar {
+  flex-wrap: nowrap;
+  padding-inline: 0;
+}
+
+.is-phone .tc-bar-row {
+  display: flex;
+  gap: var(--size-4-2);
+  min-width: 0;
+  padding-inline: var(--size-4-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.is-phone .tc-bar-row::-webkit-scrollbar {
+  display: none;
+}
+
+.is-phone .tc-bar-group {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.is-phone .tc-bar-row button.tc-button {
+  flex: none;
+}
+
+/* Too little room to keep the rows below the cards always in sight. */
+.is-phone .tc-gallery {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.is-phone .tc-gallery > * {
+  flex: none;
+}
+
+.is-phone .tc-cards {
+  overflow-y: visible;
 }

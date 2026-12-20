@@ -29,6 +29,7 @@
 
 const {
   Notice,
+  Platform,
   Plugin,
   editorEditorField,
   editorInfoField,
@@ -1322,6 +1323,8 @@ class TableWatcher {
     /* The table whose bar was asked for with the button. Marking cells shows
        the bar by itself; with just a cursor it would be in the way. */
     this.openedFor = null;
+    /* Set until the cell has been brought into sight, on a phone. */
+    this.reveal = false;
     this.win = view.dom.ownerDocument.defaultView || window;
     this.schedule = this.schedule.bind(this);
 
@@ -1441,6 +1444,8 @@ class TableWatcher {
     const doc = this.view.dom.ownerDocument;
     const el = doc.createElement('div');
     el.className = className;
+    /* Or a finger moving along the bar would pull out Obsidian's side panel. */
+    el.dataset.ignoreSwipe = 'true';
     el.addEventListener('pointerdown', () => {
       this.target = this.currentTarget();
     });
@@ -1480,6 +1485,7 @@ class TableWatcher {
       onClick: () => {
         const target = this.takeTarget();
         this.openedFor = target && target.widget;
+        this.reveal = Platform.isPhone;
         this.schedule();
       },
     });
@@ -1491,6 +1497,10 @@ class TableWatcher {
     const doc = el.ownerDocument;
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', TEXTS.bar);
+    /* On a phone this is what moves sideways under the finger. */
+    const rowEl = doc.createElement('div');
+    rowEl.className = 'tc-bar-row';
+    el.appendChild(rowEl);
 
     /* The label in front says what the buttons act on. Without it nobody
        could tell that one works on a cell and the other on the table. */
@@ -1503,7 +1513,7 @@ class TableWatcher {
       name.className = 'tc-bar-label';
       name.textContent = label;
       groupEl.appendChild(name);
-      el.appendChild(groupEl);
+      rowEl.appendChild(groupEl);
       return groupEl;
     };
 
@@ -1571,12 +1581,14 @@ class TableWatcher {
         this.say(null);
         this.closePopups();
         setClass(holder, 'is-open', open);
+        setClass(list, 'is-open', open);
         this.fitPopups();
       },
     });
     const list = doc.createElement('div');
     list.className = 'tc-popup';
-    holder.appendChild(list);
+    /* Next to the row on a phone, where the row would cut it off. */
+    (Platform.isPhone ? bar.el : holder).appendChild(list);
     const popup = { holder, button, list };
     bar.popups.push(popup);
     return popup;
@@ -1706,7 +1718,40 @@ class TableWatcher {
 
   closePopups() {
     if (!this.bar) return;
-    for (const { holder } of this.bar.popups) setClass(holder, 'is-open', false);
+    for (const { holder, list } of this.bar.popups) {
+      setClass(holder, 'is-open', false);
+      setClass(list, 'is-open', false);
+    }
+  }
+
+  /* The part of the note in sight. On a phone the note also runs under
+     Obsidian's header and the clock, which float above it. */
+  viewport() {
+    const frame = this.view.scrollDOM.getBoundingClientRect();
+    if (!Platform.isPhone) return frame;
+    const leaf = this.view.dom.closest('.workspace-leaf-content');
+    const header = leaf && leaf.querySelector('.view-header');
+    const root = this.win.getComputedStyle(this.view.dom.ownerDocument.body);
+    const top = Math.max(
+      frame.top,
+      header ? header.getBoundingClientRect().bottom : 0,
+      parseFloat(root.getPropertyValue('--safe-area-inset-top')) || 0
+    );
+    const { left, right, bottom, width } = frame;
+    return { left, right, top, bottom, width };
+  }
+
+  /* With the keyboard open little is left of the note. Once the bar is there,
+     the cell it works on moves to between the bar and the lower edge. */
+  revealCell({ tableEl, cells: [at] }, frame) {
+    const rowEl = at && tableEl.rows[at.row];
+    const cellEl = rowEl && rowEl.cells[at.col];
+    if (!cellEl) return;
+    const box = cellEl.getBoundingClientRect();
+    const highest = frame.top + this.bar.el.offsetHeight + BAR_GAP;
+    const lowest = frame.bottom - 8 - box.height;
+    const by = box.top - Math.max(Math.min(box.top, lowest), highest);
+    if (by) this.view.scrollDOM.scrollTop += by;
   }
 
   /* Keeps what is open inside the note. */
@@ -1715,28 +1760,41 @@ class TableWatcher {
     const open = this.bar.popups.find(({ holder }) => holder.classList.contains('is-open'));
     if (!open) return;
     const { holder, list, cards } = open;
-    const frame = this.view.scrollDOM.getBoundingClientRect();
+    const frame = this.viewport();
     list.style.maxWidth = `${frame.width - 8}px`;
     list.style.left = '0px';
     const box = list.getBoundingClientRect();
-    const left = Math.max(Math.min(box.left, frame.right - 4 - box.width), frame.left + 4);
+    const wanted = holder.getBoundingClientRect().left;
+    const left = Math.max(Math.min(wanted, frame.right - 4 - box.width), frame.left + 4);
     list.style.left = `${left - box.left}px`;
-    if (cards) this.fitGallery(holder, list, cards, frame);
+    if (cards) this.fitGallery(list, cards, frame);
+    else if (Platform.isPhone) {
+      /* Below the bar the colours would lie on the cell they are for. */
+      this.putList(list, this.bar.el.getBoundingClientRect().top - frame.top >= box.height + 8);
+    }
+  }
+
+  /* Above the bar, or below it, where the stylesheet puts it. */
+  putList(list, up) {
+    const { bottom } = list.offsetParent.getBoundingClientRect();
+    const gap = bottom - this.bar.el.getBoundingClientRect().top + 4;
+    list.style.top = up ? 'auto' : '';
+    list.style.bottom = up ? `${gap}px` : '';
   }
 
   /* Upwards where there is room, so that the table stays in sight, otherwise
      to the roomier side. What does not fit is scrolled, and the height is
      worked out without touching it, or the scrolling would jump back. */
-  fitGallery(holder, list, cards, frame) {
+  fitGallery(list, cards, frame) {
     const bar = this.bar.el.getBoundingClientRect();
     const above = bar.top - frame.top - 8;
     const below = frame.bottom - bar.bottom - NOTE_ROOM;
-    const full = list.offsetHeight + cards.scrollHeight - cards.clientHeight;
+    /* On a phone all of it scrolls, elsewhere just the cards. */
+    const scrolled = Platform.isPhone ? list : cards;
+    const full = list.offsetHeight + scrolled.scrollHeight - scrolled.clientHeight;
     const height = Math.min(full, GALLERY_HEIGHT);
     const up = above >= Math.min(height, below);
-    const gap = holder.getBoundingClientRect().bottom - bar.top + 4;
-    list.style.top = up ? 'auto' : '';
-    list.style.bottom = up ? `${gap}px` : '';
+    this.putList(list, up);
     list.style.maxHeight = `${Math.max(Math.min(up ? above : below, GALLERY_HEIGHT), 160)}px`;
   }
 
@@ -1781,7 +1839,7 @@ class TableWatcher {
   placeNote() {
     if (!this.bar || !this.note) return;
     const { el, note, popups } = this.bar;
-    const frame = this.view.scrollDOM.getBoundingClientRect();
+    const frame = this.viewport();
     note.style.maxWidth = `${frame.width - 8}px`;
     const open = popups.filter(({ holder }) => holder.classList.contains('is-open'));
     const boxes = [el, ...open.map(({ list }) => list)].map((one) => one.getBoundingClientRect());
@@ -1801,7 +1859,7 @@ class TableWatcher {
     const target = this.currentTarget();
     const found = target && this.read(target.widget);
     const box = found && target.tableEl.getBoundingClientRect();
-    const frame = this.view.scrollDOM.getBoundingClientRect();
+    const frame = this.viewport();
     const visible = box && box.width > 0 && box.bottom > frame.top && box.top < frame.bottom;
     if (!target || target.widget !== this.openedFor) this.openedFor = null;
 
@@ -1817,6 +1875,8 @@ class TableWatcher {
     if (showBar) {
       this.moveBar(box, frame);
       this.showState(target, found);
+      if (this.reveal) this.revealCell(target, frame);
+      this.reveal = false;
       this.fitPopups();
       this.placeNote();
     }
@@ -1843,7 +1903,7 @@ class TableWatcher {
      from, and in sight when that one is scrolled away: the line next to it says
      what the next click is going to do. */
   holdBar() {
-    const frame = this.view.scrollDOM.getBoundingClientRect();
+    const frame = this.viewport();
     if (!frame.width) {
       this.say(null);
       return;
@@ -1898,8 +1958,9 @@ class TableWatcher {
     const cells = rowEl ? Array.from(rowEl.cells) : [];
     while (list.length < cells.length) list.push(this.addGrip(el, list.length));
 
-    const frames = [this.view.scrollDOM, ...(target ? [target.widget, target.tableEl] : [])];
-    const [frame, widget, table] = frames.map((one) => one.getBoundingClientRect());
+    const frame = this.viewport();
+    const boxes = target ? [target.widget, target.tableEl] : [];
+    const [widget, table] = boxes.map((one) => one.getBoundingClientRect());
     list.forEach((grip, col) => {
       const box = cells[col] && cells[col].getBoundingClientRect();
       const top = box ? Math.max(table.top, frame.top) : 0;
