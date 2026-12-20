@@ -382,23 +382,23 @@ body {
   display: flex;
 }
 
-.tc-bar .tc-note button.tc-button {
+:is(.tc-bar, .tc-settings) .tc-note button.tc-button {
   border: var(--border-width) solid #ffffff;
   color: #ffffff;
 }
 
-.tc-bar .tc-note button.tc-button:hover {
+:is(.tc-bar, .tc-settings) .tc-note button.tc-button:hover {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-.tc-bar .tc-note button.tc-button.is-main {
+:is(.tc-bar, .tc-settings) .tc-note button.tc-button.is-main {
   background-color: #ffffff;
   border-color: #ffffff;
   color: color-mix(in srgb, var(--interactive-accent) 45%, #000000);
   font-weight: var(--font-medium);
 }
 
-.tc-bar .tc-note button.tc-button.is-main:hover {
+:is(.tc-bar, .tc-settings) .tc-note button.tc-button.is-main:hover {
   background-color: rgba(255, 255, 255, 0.85);
 }
 
@@ -536,4 +536,35 @@ body {
 
 .tc-gallery.is-low .tc-cards {
   overflow-y: visible;
+}
+
+/* The settings. The line for questions stands in the page there, not above
+   it. */
+.tc-settings .tc-note {
+  position: static;
+  margin: var(--size-4-2) 0;
+  box-shadow: none;
+}
+
+.tc-settings .tc-note button.tc-button {
+  height: 30px;
+  padding: 0 var(--size-4-2);
+  background-color: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+.tc-settings .tc-row .tc-preview {
+  flex: none;
+  width: 48px;
+  margin-inline-end: var(--size-4-3);
+}
+
+.tc-settings .tc-badge {
+  margin-inline-start: var(--size-2-3);
+  padding: 0 var(--size-2-3);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }

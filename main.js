@@ -31,6 +31,9 @@ const {
   Notice,
   Platform,
   Plugin,
+  PluginSettingTab,
+  Setting,
+  SettingGroup,
   editorEditorField,
   editorInfoField,
   editorLivePreviewField,
@@ -105,6 +108,25 @@ const TEXTS_DE = {
   pasted: (added, replaced) =>
     `${[added && `${added} eingefügt`, replaced && `${replaced} ersetzt`].filter(Boolean).join(', ') || 'Nichts geändert'}.`,
   clipboardFailed: 'Die Zwischenablage ließ sich nicht erreichen.',
+  version: (number) => `Fassung ${number}`,
+  startTitle: 'So fängst du an',
+  startSteps: [
+    'Markiere Zellen einer Tabelle, dann erscheint über ihr die Leiste. Für eine einzelne Zelle klickst du hinein und dann auf das Paletten-Symbol an der Ecke der Tabelle.',
+    'Die Symbole links formatieren die markierten Zellen. Fährst du mit dem Zeiger auf ein Symbol, siehst du seinen Namen.',
+    'Der Knopf „Kategorie“ wählt das Aussehen der ganzen Tabelle. Änderst du eine Kategorie, folgen alle Tabellen darin.',
+  ],
+  readyTitle: 'Fertige Kategorien',
+  readyHint: 'Geänderte lassen sich hier zurücksetzen.',
+  ownTitle: 'Eigene Kategorien',
+  ownHint: 'Neue speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
+  changedBadge: 'geändert',
+  rename: 'Umbenennen',
+  renamed: (old, name) => `„${old}“ heißt jetzt „${name}“.`,
+  inTables: (count) =>
+    count === 0 ? 'In keiner Tabelle' : `In ${count} ${count === 1 ? 'Tabelle' : 'Tabellen'}`,
+  takeTitle: 'In ein anderes Notizbuch mitnehmen',
+  takeHint:
+    'Kopiert deine eigenen und geänderten Kategorien. Im anderen Notizbuch klickst du dann auf „Einfügen“, hier oder an einer Tabelle.',
   unreadable:
     'Die Datei mit deinen Tabellen-Kategorien ist beschädigt. Damit nichts verloren geht, wird nichts gespeichert.',
   notSaved: 'Die Tabellen-Kategorien konnten nicht gespeichert werden.',
@@ -197,6 +219,25 @@ const TEXTS_EN = {
   pasted: (added, replaced) =>
     `${[added && `${added} pasted`, replaced && `${replaced} replaced`].filter(Boolean).join(', ') || 'Nothing changed'}.`,
   clipboardFailed: 'The clipboard could not be reached.',
+  version: (number) => `Version ${number}`,
+  startTitle: 'Getting started',
+  startSteps: [
+    'Mark some cells of a table and the bar appears above it. For a single cell, click into it and then on the palette icon at the corner of the table.',
+    'The symbols on the left format the marked cells. Rest the pointer on a symbol to see its name.',
+    'The “Category” button sets the look of the whole table. Change a category and every table in it follows.',
+  ],
+  readyTitle: 'Ready-made categories',
+  readyHint: 'Changed ones can be reset here.',
+  ownTitle: 'Your own categories',
+  ownHint: 'To save a new one, go to a table and choose “Category” → “Save as category”.',
+  changedBadge: 'changed',
+  rename: 'Rename',
+  renamed: (old, name) => `“${old}” is now called “${name}”.`,
+  inTables: (count) =>
+    count === 0 ? 'In no table' : `In ${count} ${count === 1 ? 'table' : 'tables'}`,
+  takeTitle: 'Take them to another vault',
+  takeHint:
+    'Copies your own and changed categories. In the other vault, click “Paste”, here or at a table.',
   unreadable:
     'The file with your table categories is damaged. Nothing is saved, so that nothing gets lost.',
   notSaved: 'The table categories could not be saved.',
@@ -329,10 +370,12 @@ function nameOf({ id, name }) {
   return name || TEXTS.categories[id] || id;
 }
 
-/* Why a name cannot be used, or an empty text. */
-function nameProblem(name) {
+/* Why a name cannot be used, or an empty text. "id" is the category being
+   renamed, which may keep its own name. */
+function nameProblem(name, id) {
   if (!name) return TEXTS.nameMissing;
-  const same = (category) => nameOf(category).toLowerCase() === name.toLowerCase();
+  const same = (category) =>
+    category.id !== id && nameOf(category).toLowerCase() === name.toLowerCase();
   return categories.some(same) ? TEXTS.nameTaken : '';
 }
 
@@ -1813,7 +1856,7 @@ class TableWatcher {
         onClick: () => this.run(setCategory(category ? category.id : null)),
       });
       card.classList.add('tc-card');
-      card.prepend(this.drawPreview(doc, category));
+      card.prepend(previewTable(doc, category));
       return { id: category ? category.id : null, card };
     };
     gallery.cards = [
@@ -1826,20 +1869,6 @@ class TableWatcher {
       text: TEXTS.saveAs,
       onClick: () => this.askName(),
     }).classList.add('tc-card', 'tc-card-new');
-  }
-
-  /* A real table of three by three, dressed like the ones in the note. */
-  drawPreview(doc, category) {
-    const tableEl = doc.createElement('table');
-    tableEl.className = 'tc-preview';
-    tableEl.setAttribute('aria-hidden', 'true');
-    const parts = [tableEl.createTHead(), tableEl.createTBody()];
-    for (let r = 0; r < 4; r++) {
-      const rowEl = parts[r ? 1 : 0].insertRow();
-      for (let c = 0; c < 3; c++) rowEl.appendChild(doc.createElement(r ? 'td' : 'th'));
-    }
-    dress(tableEl, category || {});
-    return tableEl;
   }
 
   closePopups() {
@@ -2584,72 +2613,31 @@ class TableWatcher {
     });
   }
 
-  /* The clipboard is asked for at the main window, also for a note in a window
-     of its own: Obsidian puts its own way to the clipboard there. */
-  async copyCategories() {
-    const target = this.takeTarget();
-    this.closePopups();
-    if (!target) return;
-    const { widget } = target;
-    const list = ownCategories();
-    if (!list.length) {
-      this.tell({ widget, text: TEXTS.copyNone });
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(writeClip(list));
-    } catch (e) {
-      this.tell({ widget, text: TEXTS.clipboardFailed });
-      return;
-    }
-    this.tell({ widget, text: TEXTS.copied(list.length) });
+  copyCategories() {
+    const line = this.lineHere();
+    if (line) copyToClipboard(line);
   }
 
-  /* Adds what is new. What is here with another look is asked about first. */
-  async pasteCategories() {
+  pasteCategories() {
+    const line = this.lineHere();
+    if (line) pasteFromClipboard(this.plugin, line);
+  }
+
+  /* The line next to this table, for what copying and pasting have to say. */
+  lineHere() {
     const target = this.takeTarget();
     this.closePopups();
-    if (!target) return;
+    if (!target) return null;
     const { widget } = target;
-    let text;
-    try {
-      text = await navigator.clipboard.readText();
-    } catch (e) {
-      this.tell({ widget, text: TEXTS.clipboardFailed });
-      return;
-    }
-    const list = readClip(text);
-    const { fresh, other } = sortClip(list);
-    if (!fresh.length && !other.length) {
-      const nothing = list.length ? TEXTS.pasteSame : TEXTS.pasteNone;
-      this.tell({ widget, text: nothing });
-      return;
-    }
-    const add = (replaced) => {
-      const before = this.plugin.entries;
-      this.target = null;
-      this.say(null);
-      const added = [...replaced, ...fresh];
-      if (added.length && !this.plugin.store(added.reduce(putEntry, before))) return;
-      this.tell({
-        widget,
-        text: TEXTS.pasted(fresh.length, replaced.length),
-        actions: added.length ? [this.undoAction(before)] : [],
-      });
+    return {
+      say: (content) => this.say({ widget, ...content }),
+      tell: (content) => this.tell({ widget, ...content }),
+      undo: (before) => this.undoAction(before),
+      close: () => {
+        this.target = null;
+        this.say(null);
+      },
     };
-    if (!other.length) {
-      add([]);
-      return;
-    }
-    const names = other.slice(0, 3).map(nameOf);
-    this.say({
-      widget,
-      text: TEXTS.pasteAsk(names, other.length - names.length),
-      actions: [
-        { label: TEXTS.replace, onClick: () => add(other) },
-        { label: TEXTS.keep, onClick: () => add([]) },
-      ],
-    });
   }
 
   /* The list of categories is a new one, from here or from another device. */
@@ -2711,6 +2699,342 @@ class TableWatcher {
 }
 
 /* ------------------------------------------------------------------ */
+/* Shared by the bar and the settings                                  */
+/* ------------------------------------------------------------------ */
+
+/* A real table of three by three, dressed like the ones in the note. */
+function previewTable(doc, category) {
+  const tableEl = doc.createElement('table');
+  tableEl.className = 'tc-preview';
+  tableEl.setAttribute('aria-hidden', 'true');
+  const parts = [tableEl.createTHead(), tableEl.createTBody()];
+  for (let r = 0; r < 4; r++) {
+    const rowEl = parts[r ? 1 : 0].insertRow();
+    for (let c = 0; c < 3; c++) rowEl.appendChild(doc.createElement(r ? 'td' : 'th'));
+  }
+  dress(tableEl, category || {});
+  return tableEl;
+}
+
+/* "line" is where the answer shows: next to the table or in the settings.
+   say() asks, tell() only reports, undo() makes the button that brings an
+   older list back, close() takes the line away.
+
+   The clipboard is asked for at the main window, also for a note in a window
+   of its own: Obsidian puts its own way to the clipboard there. */
+async function copyToClipboard(line) {
+  const list = ownCategories();
+  if (!list.length) {
+    line.tell({ text: TEXTS.copyNone });
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(writeClip(list));
+  } catch (e) {
+    line.tell({ text: TEXTS.clipboardFailed });
+    return;
+  }
+  line.tell({ text: TEXTS.copied(list.length) });
+}
+
+/* Adds what is new. What is here with another look is asked about first. */
+async function pasteFromClipboard(plugin, line) {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (e) {
+    line.tell({ text: TEXTS.clipboardFailed });
+    return;
+  }
+  const list = readClip(text);
+  const { fresh, other } = sortClip(list);
+  if (!fresh.length && !other.length) {
+    line.tell({ text: list.length ? TEXTS.pasteSame : TEXTS.pasteNone });
+    return;
+  }
+  const add = (replaced) => {
+    const before = plugin.entries;
+    line.close();
+    const added = [...replaced, ...fresh];
+    if (added.length && !plugin.store(added.reduce(putEntry, before))) return;
+    line.tell({
+      text: TEXTS.pasted(fresh.length, replaced.length),
+      actions: added.length ? [line.undo(before)] : [],
+    });
+  };
+  if (!other.length) {
+    add([]);
+    return;
+  }
+  const names = other.slice(0, 3).map(nameOf);
+  line.say({
+    text: TEXTS.pasteAsk(names, other.length - names.length),
+    actions: [
+      { label: TEXTS.replace, onClick: () => add(other) },
+      { label: TEXTS.keep, onClick: () => add([]) },
+    ],
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings: how to start, the categories, taking them along           */
+/* ------------------------------------------------------------------ */
+
+/* Everything here can also be done at a table. The page is there so that it
+   can be found at all: a new user looks under Settings first. Colors are set
+   at a table, where the result is in sight. */
+class CategorySettings extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+    this.parts = null;
+    this.lines = [];
+  }
+
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.addClass('tc-settings');
+    this.lines = [];
+
+    const start = this.addGroup(TEXTS.startTitle).list;
+    TEXTS.startSteps.forEach((step, n) => new Setting(start).setName(`${n + 1}. ${step}`));
+    new Setting(start).setDesc(TEXTS.version(this.plugin.manifest.version));
+
+    const section = (title, hint) => {
+      const { list, end } = this.addGroup(title);
+      return { list, hint, line: this.addLine(end) };
+    };
+    const ready = section(TEXTS.readyTitle, TEXTS.readyHint);
+    const own = section(TEXTS.ownTitle, TEXTS.ownHint);
+
+    const takeGroup = this.addGroup(TEXTS.takeTitle);
+    const take = new Setting(takeGroup.list).setDesc(TEXTS.takeHint);
+    const takeLine = this.addLine(takeGroup.end);
+    take
+      .addButton((button) =>
+        button
+          .setButtonText(TEXTS.copy)
+          .setTooltip(TEXTS.copyHint)
+          .onClick(() => copyToClipboard(takeLine))
+      )
+      .addButton((button) =>
+        button
+          .setButtonText(TEXTS.paste)
+          .setTooltip(TEXTS.pasteHint)
+          .onClick(() => pasteFromClipboard(this.plugin, takeLine))
+      );
+
+    this.parts = { ready, own };
+    this.drawLists();
+  }
+
+  /* A heading, the place for the rows below it and the place for the line
+     after them. Obsidian draws its own pages in groups; where it has no
+     SettingGroup, the heading stands alone. The line goes inside the group:
+     between two groups it would take the space above the second heading. */
+  addGroup(title) {
+    const { containerEl } = this;
+    if (typeof SettingGroup === 'function') {
+      const group = new SettingGroup(containerEl).setHeading(title);
+      return { list: group.listEl, end: group.groupEl };
+    }
+    new Setting(containerEl).setName(title).setHeading();
+    return { list: containerEl.createDiv(), end: containerEl };
+  }
+
+  hide() {
+    this.parts = null;
+    this.lines = [];
+    this.counting = null;
+    this.containerEl.empty();
+  }
+
+  /* After any change, made here, at a table or on another device. A line that
+     is open stays, so that "Undo" is still there. */
+  drawLists() {
+    if (!this.parts) return;
+    const { ready, own } = this.parts;
+    for (const { list, hint } of [ready, own]) {
+      list.empty();
+      new Setting(list).setDesc(hint);
+    }
+    const rows = new Map();
+    for (const category of categories) {
+      const where = category.own ? own : ready;
+      rows.set(category.id, this.addRow(where, category));
+    }
+    if (!categories.some((category) => category.own)) {
+      new Setting(own.list).setDesc(TEXTS.copyNone).settingEl.addClass('tc-empty');
+    }
+    const asked = {};
+    this.counting = asked;
+    this.plugin.tableCounts().then((counts) => {
+      if (this.counting !== asked) return;
+      rows.forEach((row, id) => row.setDesc(TEXTS.inTables(counts.get(id) || 0)));
+    });
+  }
+
+  addRow({ list, line }, category) {
+    const row = new Setting(list).setName(nameOf(category));
+    row.settingEl.addClass('tc-row');
+    row.settingEl.prepend(previewTable(list.ownerDocument, category));
+    if (category.changed) {
+      row.nameEl.createSpan({ cls: 'tc-badge', text: TEXTS.changedBadge });
+      row.addExtraButton((button) =>
+        button
+          .setIcon('lucide-undo-2')
+          .setTooltip(TEXTS.reset)
+          .onClick(() => this.reset(line, category))
+      );
+    }
+    if (category.own) {
+      row.addExtraButton((button) =>
+        button
+          .setIcon('lucide-pencil')
+          .setTooltip(TEXTS.rename)
+          .onClick(() => this.askName(line, category))
+      );
+      row.addExtraButton((button) =>
+        button
+          .setIcon('lucide-trash-2')
+          .setTooltip(TEXTS.remove)
+          .onClick(() => this.askRemove(line, category))
+      );
+    }
+    return row;
+  }
+
+  /* A ready-made category gets its first look back. */
+  reset(line, category) {
+    const before = this.plugin.entries;
+    line.close();
+    if (!this.plugin.store(dropEntry(before, category.id))) return;
+    const said = line.tell({
+      text: TEXTS.changed(nameOf(category), null),
+      actions: [line.undo(before)],
+    });
+    this.fillCount(line, said, category.id, (count) => TEXTS.changed(nameOf(category), count));
+  }
+
+  askRemove(line, category) {
+    const name = nameOf(category);
+    const said = line.say({
+      text: TEXTS.removeAsk(name, null),
+      actions: [
+        {
+          label: TEXTS.removeYes,
+          onClick: () => {
+            const before = this.plugin.entries;
+            line.close();
+            if (!this.plugin.store(dropEntry(before, category.id))) return;
+            line.tell({ text: TEXTS.removed(name), actions: [line.undo(before)] });
+          },
+        },
+        { label: TEXTS.cancel, onClick: () => line.close() },
+      ],
+    });
+    this.fillCount(line, said, category.id, (count) => TEXTS.removeAsk(name, count));
+  }
+
+  /* The id stays, so every table keeps its category. */
+  askName(line, category) {
+    const old = nameOf(category);
+    const input = this.containerEl.ownerDocument.createElement('input');
+    input.type = 'text';
+    input.maxLength = 40;
+    input.value = old;
+    input.setAttribute('aria-label', TEXTS.name);
+    const save = () => {
+      const name = input.value.trim().replace(/\s+/g, ' ');
+      const problem = nameProblem(name, category.id);
+      if (problem) {
+        said.textEl.textContent = problem;
+        input.focus();
+        return;
+      }
+      line.close();
+      const before = this.plugin.entries;
+      const entry = before.find((one) => one && one.id === category.id);
+      if (name === old || !entry) return;
+      if (!this.plugin.store(putEntry(before, { ...entry, name }))) return;
+      line.tell({ text: TEXTS.renamed(old, name), actions: [line.undo(before)] });
+    };
+    input.addEventListener('input', () => {
+      said.textEl.textContent = '';
+    });
+    input.addEventListener('keydown', (evt) => {
+      if (evt.isComposing || !['Enter', 'Escape'].includes(evt.key)) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+      if (evt.key === 'Enter') save();
+      else line.close();
+    });
+    const said = line.say({
+      input,
+      actions: [
+        { label: TEXTS.save, onClick: save },
+        { label: TEXTS.cancel, onClick: () => line.close() },
+      ],
+    });
+    input.focus();
+    input.select();
+  }
+
+  /* The number of tables takes a moment, the rest of the line does not wait. */
+  fillCount(line, said, id, makeText) {
+    this.plugin.countTables(id).then((count) => {
+      if (line.shown === said) said.textEl.textContent = makeText(count);
+    });
+  }
+
+  /* A line for questions and answers, like the one next to the bar. Only one
+     is open at a time. */
+  addLine(parent) {
+    const el = parent.createDiv({ cls: 'tc-note' });
+    const done = { label: TEXTS.done, main: true, onClick: () => line.close() };
+    const line = {
+      shown: null,
+      say: (content) => this.show(line, el, content),
+      tell: ({ text, actions = [] }) => line.say({ text, actions: [...actions, done] }),
+      undo: (before) => ({
+        label: TEXTS.undo,
+        onClick: () => {
+          line.close();
+          this.plugin.store(before);
+        },
+      }),
+      close: () => line.say(null),
+    };
+    this.lines.push(line);
+    return line;
+  }
+
+  show(line, el, content) {
+    if (content) this.lines.forEach((other) => other !== line && other.shown && other.close());
+    el.empty();
+    line.shown = content;
+    el.toggleClass('is-shown', !!content);
+    if (!content) return null;
+    if (content.input) el.appendChild(content.input);
+    content.textEl = el.createSpan({ cls: 'tc-note-text', text: content.text || '' });
+    const main = content.actions.find((action) => action.main) || content.actions[0];
+    content.actions.forEach((action) => {
+      const button = el.createEl('button', { cls: 'tc-button', text: action.label });
+      button.toggleClass('is-main', action === main);
+      button.addEventListener('click', action.onClick);
+    });
+    return content;
+  }
+
+  /* The list came in changed from another device: what a line offers may no
+     longer fit. */
+  closeLines() {
+    this.lines.forEach((line) => line.shown && line.close());
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Plugin                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -2720,6 +3044,8 @@ class TableCategoriesPlugin extends Plugin {
     this.sections = new WeakMap();
     this.timers = [];
     await this.readCategories();
+    this.settingTab = new CategorySettings(this.app, this);
+    this.addSettingTab(this.settingTab);
 
     const plugin = this;
     this.registerEditorExtension([
@@ -2766,6 +3092,7 @@ class TableCategoriesPlugin extends Plugin {
   async onExternalSettingsChange() {
     await this.readCategories();
     this.watchers.forEach((watcher) => watcher.say(null));
+    this.settingTab.closeLines();
     this.categoriesChanged();
   }
 
@@ -2786,17 +3113,22 @@ class TableCategoriesPlugin extends Plugin {
 
   categoriesChanged() {
     this.watchers.forEach((watcher) => watcher.categoriesChanged());
+    this.settingTab.drawLists();
     this.refreshSoon();
   }
 
-  /* How many tables in the vault have this category. Notes that are open count
-     as they are on screen, the others as they are on disk. */
   async countTables(id) {
+    return (await this.tableCounts()).get(id) || 0;
+  }
+
+  /* How many tables in the vault have each category. Notes that are open count
+     as they are on screen, the others as they are on disk. */
+  async tableCounts() {
     const texts = new Map();
     this.app.workspace.iterateAllLeaves(({ view }) => {
       if (view && view.file && view.editor) texts.set(view.file.path, view.editor.getValue());
     });
-    let count = 0;
+    const counts = new Map();
     for (const file of this.app.vault.getMarkdownFiles()) {
       if (!texts.has(file.path)) {
         const { sections } = this.app.metadataCache.getFileCache(file) || {};
@@ -2806,10 +3138,11 @@ class TableCategoriesPlugin extends Plugin {
       const lines = texts.get(file.path).split('\n');
       const getLine = (n) => lines[n];
       for (const table of findTables(getLine, lines.length, 0, lines.length - 1)) {
-        if (tableRules(readCells(getLine, table)).cat === id) count++;
+        const id = tableRules(readCells(getLine, table)).cat;
+        if (id) counts.set(id, (counts.get(id) || 0) + 1);
       }
     }
-    return count;
+    return counts;
   }
 
   documents() {
