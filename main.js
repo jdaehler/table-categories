@@ -42,7 +42,7 @@ const { EditorState } = require('@codemirror/state');
 
 const TEXTS_DE = {
   bar: 'Tabelle formatieren',
-  bg: 'Hintergrund',
+  bg: 'Hintergrundfarbe',
   fg: 'Schriftfarbe',
   bold: 'Fett',
   italic: 'Kursiv',
@@ -56,6 +56,7 @@ const TEXTS_DE = {
   align: 'Ausrichtung der Spalte',
   width: 'Breite ziehen, Doppelklick: automatisch',
   clearAll: 'Formatierung der ganzen Tabelle löschen',
+  cleared: 'Formatierung der Tabelle gelöscht.',
   category: 'Kategorie',
   categoryHint: 'Aussehen der ganzen Tabelle',
   noCategory: 'Ohne Kategorie',
@@ -80,6 +81,7 @@ const TEXTS_DE = {
   changed: (name, count) =>
     `„${name}“ geändert${count === null ? '' : `, ${count} ${count === 1 ? 'Tabelle folgt' : 'Tabellen folgen'}`}.`,
   undo: 'Zurück',
+  done: 'Fertig',
   remove: 'Kategorie löschen',
   removeAsk: (name, count) =>
     `„${name}“ löschen?${count ? ` ${count} ${count === 1 ? 'Tabelle sieht' : 'Tabellen sehen'} dann normal aus.` : ''}`,
@@ -132,7 +134,7 @@ const TEXTS_DE = {
 };
 const TEXTS_EN = {
   bar: 'Format table',
-  bg: 'Background',
+  bg: 'Background color',
   fg: 'Text color',
   bold: 'Bold',
   italic: 'Italic',
@@ -146,6 +148,7 @@ const TEXTS_EN = {
   align: 'Column alignment',
   width: 'Drag to change the width, double-click: automatic',
   clearAll: 'Clear the formatting of the whole table',
+  cleared: 'Formatting of the table cleared.',
   category: 'Category',
   categoryHint: 'Look of the whole table',
   noCategory: 'No category',
@@ -170,6 +173,7 @@ const TEXTS_EN = {
   changed: (name, count) =>
     `“${name}” changed${count === null ? '' : `, ${count} ${count === 1 ? 'table follows' : 'tables follow'}`}.`,
   undo: 'Undo',
+  done: 'Done',
   remove: 'Delete category',
   removeAsk: (name, count) =>
     `Delete “${name}”?${count ? ` ${count} ${count === 1 ? 'table' : 'tables'} will look plain.` : ''}`,
@@ -967,6 +971,26 @@ function restoreCells(cells, before, after) {
     });
 }
 
+/* The way back from "clearAll", worked out before it runs. Like above, what
+   was changed again since stays as it is. */
+function restoreTable(getLine, table) {
+  const cells = allCells(table);
+  const texts = cells.map(({ row, col }) => cellText(getLine, table, row, col));
+  const bare = texts.map((text) =>
+    applyChanges(settle(text), clearCell(settle(text)))
+  );
+  const sides = table.rows[0].cells.map((_, col) => readAlign(getLine, table, col));
+  return (getLineNow, now) => {
+    const sameColumns = now.rows[0].cells.length === sides.length;
+    const turned = sides.flatMap((side, col) =>
+      sameColumns && side !== 'left' && readAlign(getLineNow, now, col) === 'left'
+        ? setAlign(getLineNow, now, [col], side)
+        : []
+    );
+    return [...restoreCells(cells, texts, bare)(getLineNow, now), ...turned];
+  };
+}
+
 /* Rules about the table go into its first cell and out of every other one.
    "more" can add changes for each cell. */
 function setTableRules(getLine, table, patch, more = () => ({})) {
@@ -1065,16 +1089,18 @@ function setAlign(getLine, table, cols, value) {
   return edits;
 }
 
+function clearCell(text) {
+  return chainEdits(text, [
+    (now) => findMarks(now).map(({ from, to }) => ({ from, to, insert: '' })),
+    (now) => plainEdits(now),
+  ]);
+}
+
 /* Back to a bare table: everything the bar can do, undone in one go. */
 function clearAll(getLine, table) {
   const cols = splitRow(getLine(table.start + 1)).map((_, col) => col);
   return [
-    ...cellEdits(getLine, table, allCells(table), (text) =>
-      chainEdits(text, [
-        (now) => findMarks(now).map(({ from, to }) => ({ from, to, insert: '' })),
-        (now) => plainEdits(now),
-      ])
-    ),
+    ...cellEdits(getLine, table, allCells(table), clearCell),
     ...setAlign(getLine, table, cols, 'left'),
   ];
 }
@@ -1643,7 +1669,7 @@ class TableWatcher {
     this.addButton(table, {
       label: TEXTS.clearAll,
       icon: 'lucide-eraser',
-      onClick: () => this.run(clearAll),
+      onClick: () => this.clearTable(),
     });
 
     bar.note = doc.createElement('div');
@@ -1935,6 +1961,16 @@ class TableWatcher {
     });
     this.placeNote();
     this.schedule();
+  }
+
+  /* A line that asks nothing. "Done" closes it and leaves the bar alone, while
+     a click next to it closes both. */
+  tell({ widget, text, actions = [] }) {
+    this.say({ widget, text, actions: [...actions, this.doneAction()] });
+  }
+
+  doneAction() {
+    return { label: TEXTS.done, main: true, onClick: () => this.say(null) };
   }
 
   /* The number of tables takes a moment, the rest of the line does not wait. */
@@ -2278,7 +2314,7 @@ class TableWatcher {
     const { widget } = target;
     const format = this.takeFormat(target, found);
     if (format) this.carryBrush(format, widget, target.cells[0]);
-    else this.say({ widget, text: TEXTS.brushTheme, actions: [] });
+    else this.tell({ widget, text: TEXTS.brushTheme });
   }
 
   /* Whether the theme has the header bold. A cell we made light says nothing
@@ -2387,17 +2423,38 @@ class TableWatcher {
     if (this.change(paintCells, target, found)) return;
 
     const again = { label: TEXTS.again, onClick: () => this.carryBrush(format, widget, null) };
-    const undo = {
+    const undo = this.undoInTable(widget, restoreCells(cells, before, after));
+    this.tell({ widget, text: TEXTS.brushDone, actions: edits.length ? [again, undo] : [again] });
+  }
+
+  /* The eraser is quickly hit by mistake and takes everything along, so the
+     way back is offered right there. */
+  clearTable() {
+    const target = this.takeTarget();
+    const found = target && this.read(target.widget);
+    this.closePopups();
+    this.say(null);
+    if (!found) return;
+    const { widget } = target;
+    const edits = clearAll(found.getLine, found.table);
+    if (!edits.length) return;
+    const undo = this.undoInTable(widget, restoreTable(found.getLine, found.table));
+    this.apply(edits, target, found);
+    this.tell({ widget, text: TEXTS.cleared, actions: [undo] });
+  }
+
+  /* Takes back something in the table itself, "undoAction" something in the
+     list of categories. */
+  undoInTable(widget, restore) {
+    return {
       label: TEXTS.undo,
       onClick: () => {
         const now = this.takeTarget();
         const there = now && now.widget === widget && this.read(widget);
         this.say(null);
-        if (!there) return;
-        this.apply(restoreCells(cells, before, after)(there.getLine, there.table), now, there);
+        if (there) this.apply(restore(there.getLine, there.table), now, there);
       },
     };
-    this.say({ widget, text: TEXTS.brushDone, actions: edits.length ? [again, undo] : [again] });
   }
 
   /* The category takes over the look of this table. The table then has nothing
@@ -2420,7 +2477,7 @@ class TableWatcher {
   sayChanged(widget, category, before) {
     this.sayWithCount(category.id, (count) => TEXTS.changed(nameOf(category), count), {
       widget,
-      actions: [this.undoAction(before)],
+      actions: [this.undoAction(before), this.doneAction()],
     });
   }
 
@@ -2519,7 +2576,7 @@ class TableWatcher {
             this.say(null);
             if (!remove()) return;
             const text = TEXTS.removed(nameOf(category));
-            this.say({ widget, text, actions: [this.undoAction(before)] });
+            this.tell({ widget, text, actions: [this.undoAction(before)] });
           },
         },
         { label: TEXTS.cancel, onClick: () => this.say(null) },
@@ -2536,16 +2593,16 @@ class TableWatcher {
     const { widget } = target;
     const list = ownCategories();
     if (!list.length) {
-      this.say({ widget, text: TEXTS.copyNone, actions: [] });
+      this.tell({ widget, text: TEXTS.copyNone });
       return;
     }
     try {
       await navigator.clipboard.writeText(writeClip(list));
     } catch (e) {
-      this.say({ widget, text: TEXTS.clipboardFailed, actions: [] });
+      this.tell({ widget, text: TEXTS.clipboardFailed });
       return;
     }
-    this.say({ widget, text: TEXTS.copied(list.length), actions: [] });
+    this.tell({ widget, text: TEXTS.copied(list.length) });
   }
 
   /* Adds what is new. What is here with another look is asked about first. */
@@ -2558,14 +2615,14 @@ class TableWatcher {
     try {
       text = await navigator.clipboard.readText();
     } catch (e) {
-      this.say({ widget, text: TEXTS.clipboardFailed, actions: [] });
+      this.tell({ widget, text: TEXTS.clipboardFailed });
       return;
     }
     const list = readClip(text);
     const { fresh, other } = sortClip(list);
     if (!fresh.length && !other.length) {
       const nothing = list.length ? TEXTS.pasteSame : TEXTS.pasteNone;
-      this.say({ widget, text: nothing, actions: [] });
+      this.tell({ widget, text: nothing });
       return;
     }
     const add = (replaced) => {
@@ -2574,7 +2631,7 @@ class TableWatcher {
       this.say(null);
       const added = [...replaced, ...fresh];
       if (added.length && !this.plugin.store(added.reduce(putEntry, before))) return;
-      this.say({
+      this.tell({
         widget,
         text: TEXTS.pasted(fresh.length, replaced.length),
         actions: added.length ? [this.undoAction(before)] : [],
