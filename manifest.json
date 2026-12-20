@@ -1,7 +1,7 @@
 {
   "id": "table-categories",
   "name": "Table Categories",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.12.0",
   "description": "Format a table by hand, save its look as a category, and every table in that category follows.",
   "author": "ARPMAN",
