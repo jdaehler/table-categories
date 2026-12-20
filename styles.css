@@ -213,6 +213,11 @@ body {
   font-size: inherit;
 }
 
+/* A cell of the header that was made not bold: as heavy as the text around. */
+.tc-table.tc-table.tc-table.tc-table.tc-table .tc-light:is(th, td):nth-child(n):nth-child(n) {
+  font-weight: inherit;
+}
+
 /* The bar above the table in use, and the button that opens it. */
 .tc-bar,
 .tc-opener {

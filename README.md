@@ -17,10 +17,11 @@ at the corner of the table.
 
 The bar has two groups. The buttons under "Cell" work on the cells you marked:
 
-- color of the cell and color of the text
-- bold
+- background color and text color
+- bold; header cells are bold anyway, there the button makes the text normal
 - remove the color again
-- paint the format of one cell onto others, in any table of the same note
+- paint the format of one cell onto others with the brush, in any table of the
+  same note
 
 The buttons under "Table" work on the table:
 
@@ -85,7 +86,7 @@ plugin also hides them while you edit a cell. Because the comment is part of
 the cell, it moves along when you sort the table or move rows and columns.
 
 Bold text and alignment are ordinary Markdown and stay without the plugin.
-Colors, stripes, lines and column widths need it.
+Colors, stripes, lines, column widths and a header that is not bold need it.
 
 The category of a table is stored in its header row. If you delete the column
 that holds it, the table loses its category.

@@ -43,12 +43,11 @@ const { EditorState } = require('@codemirror/state');
 const TEXTS_DE = {
   bar: 'Tabelle formatieren',
   cell: 'Zelle',
-  bg: 'Farbe',
-  fg: 'Schrift',
+  bg: 'Hintergrund',
+  fg: 'Schriftfarbe',
   bold: 'Fett',
   clearColor: 'Farbe weg',
   noColor: 'Keine Farbe',
-  brush: 'Übertragen',
   brushHint: 'Format dieser Zelle übertragen',
   brushAsk: 'Klick jetzt auf eine Zelle oder zieh über mehrere.',
   brushDone: 'Format übertragen.',
@@ -132,12 +131,11 @@ const TEXTS_DE = {
 const TEXTS_EN = {
   bar: 'Format table',
   cell: 'Cell',
-  bg: 'Color',
-  fg: 'Text',
+  bg: 'Background',
+  fg: 'Text color',
   bold: 'Bold',
   clearColor: 'Remove color',
   noColor: 'No color',
-  brush: 'Paint format',
   brushHint: 'Paint the format of this cell onto others',
   brushAsk: 'Now click a cell, or drag across several.',
   brushDone: 'Format painted.',
@@ -539,6 +537,24 @@ function boldEdits(text, on) {
   ];
 }
 
+/* In most themes the header is bold by itself ("byItself"). Markdown cannot
+   take that away, so a rule does: "bold:off". It means nothing in the body. */
+function looksBold(text, byItself) {
+  return isBold(text) || (byItself && readRules(text).bold !== 'off');
+}
+
+/* Rules and weight of a cell in one go. "on" is null to leave the weight. */
+function formatEdits(text, patch, on, byItself) {
+  if (on === null) return ruleEdits(text, patch);
+  const off = !on && byItself && text.slice(textStart(text));
+  const edits = ruleEdits(text, { ...patch, bold: off ? 'off' : null });
+  const asterisks = on && !byItself;
+  if (findMarks(text).length < 2) return [...edits, ...boldEdits(text, asterisks)];
+  const bare = applyChanges(text, edits);
+  const insert = applyChanges(bare, boldEdits(bare, asterisks));
+  return [{ from: 0, to: text.length, insert }];
+}
+
 /* ------------------------------------------------------------------ */
 /* Finding tables in the note's text                                   */
 /* ------------------------------------------------------------------ */
@@ -788,12 +804,17 @@ function commonRule(getLine, table, targets, key) {
   );
 }
 
-/* Empty cells have nothing to make bold and do not count either way. */
-function allBold(getLine, table, targets) {
+/* Empty cells have nothing to make bold and do not count either way. "heavy"
+   says that the theme has the header bold. */
+function allBold(getLine, table, targets, heavy) {
+  const { column } = tableLook(getLine, table);
   const filled = targets
-    .map(({ row, col }) => settle(cellText(getLine, table, row, col)))
-    .filter((text) => text.slice(textStart(text)));
-  return filled.length > 0 && filled.every(isBold);
+    .map((at) => ({
+      text: settle(cellText(getLine, table, at.row, at.col)),
+      byItself: heavy && isHead(at, column),
+    }))
+    .filter(({ text }) => text.slice(textStart(text)));
+  return filled.length > 0 && filled.every(({ text, byItself }) => looksBold(text, byItself));
 }
 
 function setColor(kind, name) {
@@ -805,15 +826,20 @@ function clearColors(getLine, table, targets) {
   return cellEdits(getLine, table, targets, (text) => ruleEdits(text, { bg: null, fg: null }));
 }
 
-function toggleBold(getLine, table, targets) {
-  const on = !allBold(getLine, table, targets);
-  return cellEdits(getLine, table, targets, (text) => boldEdits(text, on));
+function toggleBold(getLine, table, targets, heavy) {
+  const on = !allBold(getLine, table, targets, heavy);
+  const { column } = tableLook(getLine, table);
+  return targets.flatMap((at) =>
+    cellEdits(getLine, table, [at], (text) =>
+      formatEdits(text, {}, on, heavy && isHead(at, column))
+    )
+  );
 }
 
 /* What a cell looks like, for painting it onto others. A cell without a colour
    of its own has the one its category gives to the header or the body. "themed"
    is a header cell whose colour only the theme knows. */
-function cellFormat(getLine, table, { row, col }) {
+function cellFormat(getLine, table, { row, col }, heavy) {
   const look = tableLook(getLine, table);
   const text = settle(cellText(getLine, table, row, col));
   const rules = readRules(text);
@@ -824,7 +850,8 @@ function cellFormat(getLine, table, { row, col }) {
   return {
     bg: own || known('bg', look[area]),
     fg: known('fg', rules.fg) || (own ? null : known('fg', look[`${area}Text`])),
-    bold: text.slice(textStart(text)) ? isBold(text) : null,
+    bold: looksBold(text, head && heavy) || (text.slice(textStart(text)) ? false : null),
+    heavy,
     head,
     themed: head && !own && !look[area],
   };
@@ -837,7 +864,7 @@ function isHead({ row, col }, column) {
 /* Paints a format onto cells. What their category gives them anyway is not
    written down, so they keep following it. Header cells are bold without
    asterisks ("heavy"), a cell of the body needs them to look the same. */
-function useFormat({ bg, fg, bold, head, heavy }) {
+function useFormat({ bg, fg, bold, heavy }) {
   return (getLine, table, targets) => {
     const { category, column } = tableLook(getLine, table);
     const usual = category || {};
@@ -849,15 +876,9 @@ function useFormat({ bg, fg, bold, head, heavy }) {
         bg: same ? null : bg,
         fg: same && fg === (usual[`${area}Text`] || null) ? null : fg,
       };
-      const want = head && !toHead && heavy ? true : bold;
-      return cellEdits(getLine, table, [at], (text) => {
-        const edits = ruleEdits(text, patch);
-        if (want === null) return edits;
-        if (findMarks(text).length < 2) return [...edits, ...boldEdits(text, want)];
-        const bare = applyChanges(text, edits);
-        const insert = applyChanges(bare, boldEdits(bare, want));
-        return [{ from: 0, to: text.length, insert }];
-      });
+      return cellEdits(getLine, table, [at], (text) =>
+        formatEdits(text, patch, bold, heavy && toHead)
+      );
     });
   };
 }
@@ -1272,6 +1293,7 @@ function paint(host, tableEl, getLine, table, sizes) {
         }
       }
       setClass(cellEl, 'tc-bold', isBold(text));
+      setClass(cellEl, 'tc-light', rules.bold === 'off' && isHead({ row, col }, look.column));
       const width = row === 0 && widths[col];
       setClass(cellEl, 'tc-sized', !!width);
       setVariable(cellEl, '--tc-width', width ? `${width}px` : '');
@@ -1525,7 +1547,7 @@ class TableWatcher {
       label: TEXTS.bold,
       icon: 'lucide-bold',
       text: TEXTS.bold,
-      onClick: () => this.run(toggleBold),
+      onClick: () => this.run((...found) => toggleBold(...found, this.bar.heavy)),
     });
     this.addButton(cell, {
       label: TEXTS.clearColor,
@@ -1535,7 +1557,6 @@ class TableWatcher {
     bar.brush = this.addButton(cell, {
       label: TEXTS.brushHint,
       icon: 'lucide-paintbrush',
-      text: TEXTS.brush,
       onClick: () => this.pressBrush(),
     });
 
@@ -2091,7 +2112,8 @@ class TableWatcher {
         setClass(palettes[kind].swatches[name], 'is-active', name === now);
       }
     }
-    setClass(bold, 'is-active', allBold(getLine, table, target.cells));
+    this.bar.heavy = this.isHeaderBold(target.tableEl);
+    setClass(bold, 'is-active', allBold(getLine, table, target.cells, this.bar.heavy));
 
     /* Themes set the header colour for notes only. The picture of a table
        without a category needs it out here too. */
@@ -2183,16 +2205,22 @@ class TableWatcher {
     else this.say({ widget, text: TEXTS.brushTheme, actions: [] });
   }
 
+  /* Whether the theme has the header bold. A cell we made light says nothing
+     about that, but it is only ever made light where the theme does. */
+  isHeaderBold(tableEl) {
+    const weight = (el) => Number(this.win.getComputedStyle(el).fontWeight);
+    const cells = Array.from(tableEl.rows[0].cells);
+    const cellEl = cells.find((el) => !el.classList.contains('tc-light'));
+    return !cellEl || weight(cellEl) - weight(this.view.contentDOM) >= 100;
+  }
+
   /* A header colour from the theme has no name of ours, unless it happens to be
      one of our colours. It is read from the picture of a table without a
      category, because marking a cell changes the colour of the cell itself. */
   takeFormat({ tableEl, cells: [at] }, { getLine, table }) {
-    const format = cellFormat(getLine, table, at);
+    const format = cellFormat(getLine, table, at, this.isHeaderBold(tableEl));
     const { palettes, gallery } = this.bar;
     const style = (el) => this.win.getComputedStyle(el);
-    const cellEl = tableEl.rows[at.row].cells[at.col];
-    const weight = (el) => Number(style(el).fontWeight);
-    format.heavy = weight(cellEl) - weight(this.view.contentDOM) >= 100;
     if (!format.themed) return format;
     const { card } = gallery.cards.find(({ id }) => id === null);
     const seen = style(card.querySelector('th')).backgroundColor;
