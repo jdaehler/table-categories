@@ -333,6 +333,15 @@ body {
   grid-area: 1 / 7;
 }
 
+/* In front of the name of a category, which says nothing by itself. */
+.tc-prefix {
+  display: none;
+}
+
+.has-category > .tc-prefix {
+  display: inline;
+}
+
 /* A long name of a category must not push the bar out of the note. */
 .tc-popup-holder > .tc-button .tc-text {
   max-width: 180px;

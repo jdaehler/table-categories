@@ -1301,7 +1301,7 @@ const BAR_GAP = 20;
 
 /* A note narrower than this gets a shorter name of the category in the bar,
    which would need a second row otherwise. */
-const ROOMY = 940;
+const ROOMY = 1010;
 
 /* The most the categories take up, and what stays free below them for the line
    with questions and answers. */
@@ -1670,7 +1670,12 @@ class TableWatcher {
       onClick: () => this.pasteCategories(),
     });
     const text = popup.button.querySelector('.tc-text');
-    bar.gallery = { text, grid, cards: [], switches, remove };
+    /* Apart from the name, so that a long one is cut and this is not. */
+    const prefix = doc.createElement('span');
+    prefix.className = 'tc-prefix';
+    prefix.textContent = `${TEXTS.category}:`;
+    text.before(prefix);
+    bar.gallery = { button: popup.button, text, grid, cards: [], switches, remove };
     this.drawCards(bar.gallery);
   }
 
@@ -1886,8 +1891,9 @@ class TableWatcher {
     if (this.note && (!showBar || target.widget !== this.note.widget)) this.say(null);
 
     if (showBar) {
-      this.moveBar(box, frame);
+      /* First what it says, then where it goes: a name makes it wider. */
       this.showState(target, found);
+      this.moveBar(box, frame);
       if (this.reveal) this.revealCell(target, frame);
       this.reveal = false;
       this.fitPopups();
@@ -2099,6 +2105,7 @@ class TableWatcher {
     const id = category && category.id;
     const name = look.lost ? TEXTS.lostCategory : category ? nameOf(category) : TEXTS.category;
     if (gallery.text.textContent !== name) gallery.text.textContent = name;
+    setClass(gallery.button, 'has-category', !!category && !look.lost);
     for (const { id: own, card } of gallery.cards) {
       setClass(card, 'is-active', own === id && !look.lost);
     }
