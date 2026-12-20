@@ -46,7 +46,8 @@ const TEXTS_DE = {
   bg: 'Hintergrund',
   fg: 'Schriftfarbe',
   bold: 'Fett',
-  clearColor: 'Farbe weg',
+  italic: 'Kursiv',
+  clearFormat: 'Formatierung löschen',
   noColor: 'Keine Farbe',
   brushHint: 'Format dieser Zelle übertragen',
   brushAsk: 'Klick jetzt auf eine Zelle oder zieh über mehrere.',
@@ -57,9 +58,10 @@ const TEXTS_DE = {
   align: 'Ausrichtung der Spalte',
   headColumn: 'Kopfspalte',
   width: 'Breite ziehen, Doppelklick: automatisch',
-  clearAll: 'Formatierung der ganzen Tabelle entfernen',
+  clearAll: 'Formatierung der ganzen Tabelle löschen',
   category: 'Kategorie',
   noCategory: 'Ohne Kategorie',
+  none: 'Ohne',
   lostCategory: 'Kategorie fehlt',
   extras: 'Dazu',
   stripes: 'Streifen',
@@ -134,7 +136,8 @@ const TEXTS_EN = {
   bg: 'Background',
   fg: 'Text color',
   bold: 'Bold',
-  clearColor: 'Remove color',
+  italic: 'Italic',
+  clearFormat: 'Clear formatting',
   noColor: 'No color',
   brushHint: 'Paint the format of this cell onto others',
   brushAsk: 'Now click a cell, or drag across several.',
@@ -145,9 +148,10 @@ const TEXTS_EN = {
   align: 'Column alignment',
   headColumn: 'Header column',
   width: 'Drag to change the width, double-click: automatic',
-  clearAll: 'Remove all formatting from the table',
+  clearAll: 'Clear the formatting of the whole table',
   category: 'Category',
   noCategory: 'No category',
+  none: 'None',
   lostCategory: 'Category missing',
   extras: 'Plus',
   stripes: 'Stripes',
@@ -499,8 +503,11 @@ function settle(text) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Bold. Plain Markdown around the text, behind the mark               */
+/* Bold and italic. Plain Markdown around the text, behind the mark    */
 /* ------------------------------------------------------------------ */
+
+/* The second one is for a text that has the first one in it: "3*4". */
+const SIGNS = { bold: ['**', '__'], italic: ['*', '_'] };
 
 /* Where the visible text of a cell begins: after a mark at its start. */
 function textStart(text) {
@@ -509,50 +516,105 @@ function textStart(text) {
   return first.to + (/^\s*/.exec(text.slice(first.to))[0].length);
 }
 
-/* Bold from end to end. "**a** and **b**" is not. */
-function isBold(text) {
-  const hit = /^(\*\*|__)(?=\S)(.*\S)\1$/.exec(text.slice(textStart(text)));
-  return !!hit && !hit[2].includes(hit[1]);
+/* Whether a sign in front of a text and the same one behind it belong together.
+   In "**a** and **b**" they do not, the first pair ends before. */
+function isPair(sign, inner) {
+  const rest = inner.replace(/\\./g, '').replace(/\s(?:\*+|_+)(?=\s)/g, ' ');
+  if (sign.length === 2) return !rest.includes(sign);
+  const double = sign[0] === '*' ? /\*\*(?=\S)(.*?\S)\*\*/g : /__(?=\S)(.*?\S)__/g;
+  return !(sign.length === 1 ? rest.replace(double, '$1') : rest).includes(sign[0]);
+}
+
+/* The edits that take the signs around a whole text away, for bold and for
+   italic. No edits: the text is not bold, or not from end to end. */
+function readSigns(text) {
+  const signs = { bold: [], italic: [] };
+  let from = textStart(text);
+  let to = text.length;
+  for (;;) {
+    const hit = /^(\*{1,3}|_{1,3})(?=\S)(.*[^\s\\])\1$/.exec(text.slice(from, to));
+    if (!hit || !isPair(hit[1], hit[2])) return signs;
+    /* "***a***" is both. Italic takes the outer sign, bold the two inside. */
+    for (const [kind, size] of [['italic', 1], ['bold', 2]]) {
+      if (hit[1].length !== size && hit[1].length !== 3) continue;
+      signs[kind].push(
+        { from, to: from + size, insert: '' },
+        { from: to - size, to, insert: '' }
+      );
+      from += size;
+      to -= size;
+    }
+  }
+}
+
+/* Takes the signs around single words out. Only asterisks: that is what
+   Obsidian writes, and an underscore may be part of a link. In "20*30*5" they
+   are part of the text. */
+function dropSigns(plain, kind) {
+  const inside =
+    kind === 'bold'
+      ? /(\\.|`[^`]*`)|\*\*(?=\S)(.*?[^\s\\])\*\*/g
+      : /(\\.|`[^`]*`|\*\*|\d\*(?=\d))|\*(?=[^\s*])([^*]*[^\s*\\])\*/g;
+  return plain.replace(inside, (_, keep, inner) => keep || inner);
 }
 
 /* "holdCursor" marks an insertion the cursor must stay in front of, so that
-   somebody typing on at the end of the text keeps typing bold. */
-function boldEdits(text, on) {
+   somebody typing on at the end of the text keeps typing bold or italic. */
+function signEdits(text, kind, on) {
+  const signs = readSigns(text)[kind];
+  if (!on) return signs;
   const start = textStart(text);
   const plain = text.slice(start);
-  if (!plain || isBold(text) === on) return [];
-  if (!on) {
-    return [
-      { from: start, to: start + 2, insert: '' },
-      { from: text.length - 2, to: text.length, insert: '' },
-    ];
-  }
-  if (plain.includes('**')) {
-    const bare = plain.replace(/\*\*(?=\S)(.*?\S)\*\*/g, '$1');
-    return [{ from: start, to: text.length, insert: `**${bare}**` }];
-  }
+  if (!plain || signs.length) return [];
+  const bare = dropSigns(plain, kind);
+  const sign = SIGNS[kind].find((one) => readSigns(one + bare + one)[kind].length);
+  if (!sign) return [];
+  if (bare !== plain) return [{ from: start, to: text.length, insert: sign + bare + sign }];
   return [
-    { from: start, to: start, insert: '**' },
-    { from: text.length, to: text.length, insert: '**', holdCursor: true },
+    { from: start, to: start, insert: sign },
+    { from: text.length, to: text.length, insert: sign, holdCursor: true },
   ];
+}
+
+/* Nothing bold or italic left, not even a single word. */
+function plainEdits(text) {
+  const start = textStart(text);
+  const signs = readSigns(text);
+  const edits = [...signs.italic, ...signs.bold];
+  const whole = applyChanges(text, edits).slice(start);
+  const bare = dropSigns(dropSigns(whole, 'bold'), 'italic');
+  return bare === whole ? edits : [{ from: start, to: text.length, insert: bare }];
 }
 
 /* In most themes the header is bold by itself ("byItself"). Markdown cannot
    take that away, so a rule does: "bold:off". It means nothing in the body. */
-function looksBold(text, byItself) {
-  return isBold(text) || (byItself && readRules(text).bold !== 'off');
+function looks(text, kind, byItself) {
+  if (readSigns(text)[kind].length) return true;
+  return kind === 'bold' && !!byItself && readRules(text).bold !== 'off';
 }
 
-/* Rules and weight of a cell in one go. "on" is null to leave the weight. */
-function formatEdits(text, patch, on, byItself) {
-  if (on === null) return ruleEdits(text, patch);
-  const off = !on && byItself && text.slice(textStart(text));
-  const edits = ruleEdits(text, { ...patch, bold: off ? 'off' : null });
-  const asterisks = on && !byItself;
-  if (findMarks(text).length < 2) return [...edits, ...boldEdits(text, asterisks)];
-  const bare = applyChanges(text, edits);
-  const insert = applyChanges(bare, boldEdits(bare, asterisks));
+/* Does one thing after the other to a text. The edits stay small where they can,
+   or the cursor would jump. Where they get in each other's way, the text is
+   written anew as a whole. */
+function chainEdits(text, steps) {
+  const edits = steps.flatMap((step) => step(text));
+  const insert = steps.reduce((now, step) => applyChanges(now, step(now)), text);
+  if (applyChanges(text, edits) === insert) return edits;
   return [{ from: 0, to: text.length, insert }];
+}
+
+/* Rules, bold and italic of a cell in one go. What is null stays as it is. */
+function formatEdits(text, patch, { bold = null, italic = null }, byItself) {
+  const steps = [];
+  if (bold === null) {
+    steps.push((now) => ruleEdits(now, patch));
+  } else {
+    const off = !bold && byItself && text.slice(textStart(text));
+    steps.push((now) => ruleEdits(now, { ...patch, bold: off ? 'off' : null }));
+    steps.push((now) => signEdits(now, 'bold', bold && !byItself));
+  }
+  if (italic !== null) steps.push((now) => signEdits(now, 'italic', italic));
+  return chainEdits(text, steps);
 }
 
 /* ------------------------------------------------------------------ */
@@ -806,7 +868,7 @@ function commonRule(getLine, table, targets, key) {
 
 /* Empty cells have nothing to make bold and do not count either way. "heavy"
    says that the theme has the header bold. */
-function allBold(getLine, table, targets, heavy) {
+function allStyled(getLine, table, targets, kind, heavy) {
   const { column } = tableLook(getLine, table);
   const filled = targets
     .map((at) => ({
@@ -814,7 +876,7 @@ function allBold(getLine, table, targets, heavy) {
       byItself: heavy && isHead(at, column),
     }))
     .filter(({ text }) => text.slice(textStart(text)));
-  return filled.length > 0 && filled.every(({ text, byItself }) => looksBold(text, byItself));
+  return filled.length > 0 && filled.every(({ text, byItself }) => looks(text, kind, byItself));
 }
 
 function setColor(kind, name) {
@@ -822,18 +884,27 @@ function setColor(kind, name) {
     cellEdits(getLine, table, targets, (text) => ruleEdits(text, { [kind]: name }));
 }
 
-function clearColors(getLine, table, targets) {
-  return cellEdits(getLine, table, targets, (text) => ruleEdits(text, { bg: null, fg: null }));
+/* Back to what the cell looks like without anything of its own. Its width and
+   what it says about the table stay. */
+function clearFormat(getLine, table, targets) {
+  return cellEdits(getLine, table, targets, (text) =>
+    chainEdits(text, [
+      (now) => ruleEdits(now, { bg: null, fg: null, bold: null }),
+      (now) => plainEdits(now),
+    ])
+  );
 }
 
-function toggleBold(getLine, table, targets, heavy) {
-  const on = !allBold(getLine, table, targets, heavy);
-  const { column } = tableLook(getLine, table);
-  return targets.flatMap((at) =>
-    cellEdits(getLine, table, [at], (text) =>
-      formatEdits(text, {}, on, heavy && isHead(at, column))
-    )
-  );
+function toggleStyle(kind) {
+  return (getLine, table, targets, heavy) => {
+    const on = !allStyled(getLine, table, targets, kind, heavy);
+    const { column } = tableLook(getLine, table);
+    return targets.flatMap((at) =>
+      cellEdits(getLine, table, [at], (text) =>
+        formatEdits(text, {}, { [kind]: on }, heavy && isHead(at, column))
+      )
+    );
+  };
 }
 
 /* What a cell looks like, for painting it onto others. A cell without a colour
@@ -847,10 +918,12 @@ function cellFormat(getLine, table, { row, col }, heavy) {
   const area = head ? 'head' : 'body';
   const known = (kind, name) => (COLORS[kind].includes(name) ? name : null);
   const own = known('bg', rules.bg);
+  const filled = !!text.slice(textStart(text));
   return {
     bg: own || known('bg', look[area]),
     fg: known('fg', rules.fg) || (own ? null : known('fg', look[`${area}Text`])),
-    bold: looksBold(text, head && heavy) || (text.slice(textStart(text)) ? false : null),
+    bold: filled ? looks(text, 'bold', head && heavy) : null,
+    italic: filled ? looks(text, 'italic') : null,
     heavy,
     head,
     themed: head && !own && !look[area],
@@ -864,7 +937,7 @@ function isHead({ row, col }, column) {
 /* Paints a format onto cells. What their category gives them anyway is not
    written down, so they keep following it. Header cells are bold without
    asterisks ("heavy"), a cell of the body needs them to look the same. */
-function useFormat({ bg, fg, bold, heavy }) {
+function useFormat({ bg, fg, bold, italic, heavy }) {
   return (getLine, table, targets) => {
     const { category, column } = tableLook(getLine, table);
     const usual = category || {};
@@ -877,7 +950,7 @@ function useFormat({ bg, fg, bold, heavy }) {
         fg: same && fg === (usual[`${area}Text`] || null) ? null : fg,
       };
       return cellEdits(getLine, table, [at], (text) =>
-        formatEdits(text, patch, bold, heavy && toHead)
+        formatEdits(text, patch, { bold, italic }, heavy && toHead)
       );
     });
   };
@@ -996,10 +1069,12 @@ function setAlign(getLine, table, cols, value) {
 function clearAll(getLine, table) {
   const cols = splitRow(getLine(table.start + 1)).map((_, col) => col);
   return [
-    ...cellEdits(getLine, table, allCells(table), (text) => [
-      ...findMarks(text).map(({ from, to }) => ({ from, to, insert: '' })),
-      ...boldEdits(text, false),
-    ]),
+    ...cellEdits(getLine, table, allCells(table), (text) =>
+      chainEdits(text, [
+        (now) => findMarks(now).map(({ from, to }) => ({ from, to, insert: '' })),
+        (now) => plainEdits(now),
+      ])
+    ),
     ...setAlign(getLine, table, cols, 'left'),
   ];
 }
@@ -1292,7 +1367,7 @@ function paint(host, tableEl, getLine, table, sizes) {
           setClass(cellEl, `tc-${kind}-${name}`, rules[kind] === name && !covered);
         }
       }
-      setClass(cellEl, 'tc-bold', isBold(text));
+      setClass(cellEl, 'tc-bold', looks(text, 'bold'));
       setClass(cellEl, 'tc-light', rules.bold === 'off' && isHead({ row, col }, look.column));
       const width = row === 0 && widths[col];
       setClass(cellEl, 'tc-sized', !!width);
@@ -1323,7 +1398,7 @@ const BAR_GAP = 20;
 
 /* A note narrower than this gets a shorter name of the category in the bar,
    which would need a second row otherwise. */
-const ROOMY = 1010;
+const ROOMY = 740;
 
 /* The most the categories take up, and what stays free below them for the line
    with questions and answers. */
@@ -1543,16 +1618,18 @@ class TableWatcher {
     const cell = group(TEXTS.cell);
     this.addPalette(bar, cell, 'bg', 'lucide-paint-bucket');
     this.addPalette(bar, cell, 'fg', 'lucide-baseline');
-    bar.bold = this.addButton(cell, {
-      label: TEXTS.bold,
-      icon: 'lucide-bold',
-      text: TEXTS.bold,
-      onClick: () => this.run((...found) => toggleBold(...found, this.bar.heavy)),
-    });
+    bar.styles = {};
+    for (const kind of Object.keys(SIGNS)) {
+      bar.styles[kind] = this.addButton(cell, {
+        label: TEXTS[kind],
+        icon: `lucide-${kind}`,
+        onClick: () => this.run((...found) => toggleStyle(kind)(...found, this.bar.heavy)),
+      });
+    }
     this.addButton(cell, {
-      label: TEXTS.clearColor,
-      text: TEXTS.clearColor,
-      onClick: () => this.run(clearColors),
+      label: TEXTS.clearFormat,
+      icon: 'lucide-remove-formatting',
+      onClick: () => this.run(clearFormat),
     });
     bar.brush = this.addButton(cell, {
       label: TEXTS.brushHint,
@@ -1570,7 +1647,6 @@ class TableWatcher {
     bar.headColumn = this.addButton(table, {
       label: TEXTS.headColumn,
       icon: 'lucide-panel-left',
-      text: TEXTS.headColumn,
       onClick: () => this.run(toggleSwitch('column')),
     });
     this.addButton(table, {
@@ -1587,7 +1663,7 @@ class TableWatcher {
   }
 
   /* A button with something that opens next to it. */
-  addPopup(bar, parent, { label, icon }) {
+  addPopup(bar, parent, { label, icon, text }) {
     const doc = parent.ownerDocument;
     const holder = doc.createElement('div');
     holder.className = 'tc-popup-holder';
@@ -1595,7 +1671,7 @@ class TableWatcher {
     const button = this.addButton(holder, {
       label,
       icon,
-      text: label,
+      text,
       onClick: () => {
         const open = !holder.classList.contains('is-open');
         this.target = null;
@@ -1640,6 +1716,7 @@ class TableWatcher {
     const popup = this.addPopup(bar, parent, {
       label: TEXTS.category,
       icon: 'lucide-layout-grid',
+      text: TEXTS.none,
     });
     const doc = parent.ownerDocument;
     popup.list.classList.add('tc-gallery');
@@ -1690,12 +1767,13 @@ class TableWatcher {
       text: TEXTS.paste,
       onClick: () => this.pasteCategories(),
     });
+    /* The only button with a word next to its symbol: like the box with the
+       styles in a word processor it says which one the table has. */
     const text = popup.button.querySelector('.tc-text');
-    /* Apart from the name, so that a long one is cut and this is not. */
-    const prefix = doc.createElement('span');
-    prefix.className = 'tc-prefix';
-    prefix.textContent = `${TEXTS.category}:`;
-    text.before(prefix);
+    const arrow = doc.createElement('span');
+    arrow.className = 'tc-icon tc-arrow';
+    setIcon(arrow, 'lucide-chevron-down');
+    text.after(arrow);
     bar.gallery = { button: popup.button, text, grid, cards: [], switches, remove };
     this.drawCards(bar.gallery);
   }
@@ -2105,7 +2183,7 @@ class TableWatcher {
 
   /* Lights up what the chosen cells already have. */
   showState(target, { table, getLine }) {
-    const { palettes, gallery, bold, align, headColumn } = this.bar;
+    const { palettes, gallery, styles, align, headColumn } = this.bar;
     for (const kind of Object.keys(palettes)) {
       const now = commonRule(getLine, table, target.cells, kind);
       for (const name of COLORS[kind]) {
@@ -2113,7 +2191,10 @@ class TableWatcher {
       }
     }
     this.bar.heavy = this.isHeaderBold(target.tableEl);
-    setClass(bold, 'is-active', allBold(getLine, table, target.cells, this.bar.heavy));
+    for (const kind of Object.keys(styles)) {
+      const on = allStyled(getLine, table, target.cells, kind, this.bar.heavy);
+      setClass(styles[kind], 'is-active', on);
+    }
 
     /* Themes set the header colour for notes only. The picture of a table
        without a category needs it out here too. */
@@ -2125,9 +2206,8 @@ class TableWatcher {
     const look = tableLook(getLine, table);
     const { category } = look;
     const id = category && category.id;
-    const name = look.lost ? TEXTS.lostCategory : category ? nameOf(category) : TEXTS.category;
+    const name = look.lost ? TEXTS.lostCategory : category ? nameOf(category) : TEXTS.none;
     if (gallery.text.textContent !== name) gallery.text.textContent = name;
-    setClass(gallery.button, 'has-category', !!category && !look.lost);
     for (const { id: own, card } of gallery.cards) {
       setClass(card, 'is-active', own === id && !look.lost);
     }

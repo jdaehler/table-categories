@@ -15,21 +15,23 @@ Mark some cells and a small bar appears above the table. Obsidian cannot mark
 a single cell, so for one cell you click into it and then on the palette icon
 at the corner of the table.
 
-The bar has two groups. The buttons under "Cell" work on the cells you marked:
+The bar has two groups of symbols. Rest the pointer on one to see its name. The
+buttons under "Cell" work on the cells you marked:
 
 - background color and text color
-- bold; header cells are bold anyway, there the button makes the text normal
-- remove the color again
+- bold and italic; header cells are bold anyway, there the bold button makes the
+  text normal
+- clear the formatting, which removes the colors, bold and italic
 - paint the format of one cell onto others with the brush, in any table of the
   same note
 
 The buttons under "Table" work on the table:
 
-- choose a category
+- choose a category; the button shows the name of the current one, or "None"
 - align the column left, centered or right
 - turn the first column into a header column, which also covers rows you add
   later
-- remove all formatting
+- clear the formatting of the whole table
 
 ![The bar above a table, with the colors open](screenshots/bar.png)
 
@@ -39,16 +41,16 @@ of the column. A double-click on the edge makes the width automatic again.
 ## Categories
 
 Seven categories are ready to use: Blue, Blue with header column, Gray, Green,
-Sand, Stripes and Lines only. Click "Category" in the bar and pick one. Stripes
-and lines can also be switched on or off for a single table.
+Sand, Stripes and Lines only. Click the category button in the bar and pick one.
+Stripes and lines can also be switched on or off for a single table.
 
 ![The categories to choose from](screenshots/categories.png)
 
-To make your own, format a table the way you want it, click "Category", then
-"Save as category", and give it a name. The category keeps the colors of the
-header row and of the other cells, the header column, the stripes and the
+To make your own, format a table the way you want it, click the category button,
+then "Save as category", and give it a name. The category keeps the colors of
+the header row and of the other cells, the header column, the stripes and the
 lines. Cells you colored one by one stay as they are in their own table, and so
-do column widths, bold text and alignment.
+do column widths, bold and italic text and alignment.
 
 If you change the look of a table that has a category, the bar asks what you
 mean. "Apply to all" changes the category and with it every other table that
@@ -64,9 +66,9 @@ A category cannot be renamed yet.
 
 ## Using your categories in another vault
 
-Each vault has its own categories. To take yours along, click "Category" and
-then "Copy" in the last row. Open the other vault and click "Paste" in the same
-place. Tables you copy into that vault find their category there.
+Each vault has its own categories. To take yours along, click the category
+button and then "Copy" in the last row. Open the other vault and click "Paste"
+in the same place. Tables you copy into that vault find their category there.
 
 If a category already exists in the other vault and looks different, you are
 asked which one to keep.
@@ -85,7 +87,7 @@ Obsidian treats them as comments and leaves them out of the reading view. The
 plugin also hides them while you edit a cell. Because the comment is part of
 the cell, it moves along when you sort the table or move rows and columns.
 
-Bold text and alignment are ordinary Markdown and stay without the plugin.
+Bold, italic and alignment are ordinary Markdown and stay without the plugin.
 Colors, stripes, lines, column widths and a header that is not bold need it.
 
 The category of a table is stored in its header row. If you delete the column

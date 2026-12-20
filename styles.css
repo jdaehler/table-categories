@@ -338,13 +338,10 @@ body {
   grid-area: 1 / 7;
 }
 
-/* In front of the name of a category, which says nothing by itself. */
-.tc-prefix {
-  display: none;
-}
-
-.has-category > .tc-prefix {
-  display: inline;
+/* Shows that the name of the category opens a choice. */
+.tc-arrow {
+  --icon-size: var(--icon-xs);
+  color: var(--text-muted);
 }
 
 /* A long name of a category must not push the bar out of the note. */
@@ -480,6 +477,12 @@ body {
 
 .tc-bar .tc-popup button.tc-remove.is-shown {
   display: inline-flex;
+}
+
+/* A symbol alone is narrow for a finger. */
+.is-mobile .tc-bar-group > .tc-button,
+.is-mobile .tc-bar-group > .tc-popup-holder > .tc-button {
+  min-width: 40px;
 }
 
 /* On a phone the bar is a single row that moves sideways under the finger. In
