@@ -7,6 +7,8 @@ changes too.
 The tables stay ordinary Markdown tables. You work in Obsidian's normal
 editing view, without writing code.
 
+![A table with a blue header row and header column](screenshots/overview.png)
+
 ## Formatting a table
 
 Mark some cells and a small bar appears above the table. Obsidian cannot mark
@@ -28,6 +30,8 @@ The buttons under "Table" work on the table:
   later
 - remove all formatting
 
+![The bar above a table, with the colors open](screenshots/bar.png)
+
 To change the width of a column, put the cursor in the table and drag the edge
 of the column. A double-click on the edge makes the width automatic again.
 
@@ -36,6 +40,8 @@ of the column. A double-click on the edge makes the width automatic again.
 Seven categories are ready to use: Blue, Blue with header column, Gray, Green,
 Sand, Stripes and Lines only. Click "Category" in the bar and pick one. Stripes
 and lines can also be switched on or off for a single table.
+
+![The categories to choose from](screenshots/categories.png)
 
 To make your own, format a table the way you want it, click "Category", then
 "Save as category", and give it a name. The category keeps the colors of the
@@ -46,6 +52,8 @@ do column widths, bold text and alignment.
 If you change the look of a table that has a category, the bar asks what you
 mean. "Apply to all" changes the category and with it every other table that
 uses it. "Only here" keeps the change in this one table.
+
+![The question after changing a table that has a category](screenshots/apply-to-all.png)
 
 The ready-made categories can be changed the same way. "Reset category" brings
 the original back. If you delete a category of your own, you are first told how
