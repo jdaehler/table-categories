@@ -499,15 +499,15 @@ body {
 }
 
 /* Too little room to keep the rows below the cards always in sight. */
-.is-phone .tc-gallery {
+.tc-gallery.is-low {
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
 
-.is-phone .tc-gallery > * {
+.tc-gallery.is-low > * {
   flex: none;
 }
 
-.is-phone .tc-cards {
+.tc-gallery.is-low .tc-cards {
   overflow-y: visible;
 }

@@ -1323,7 +1323,7 @@ class TableWatcher {
     /* The table whose bar was asked for with the button. Marking cells shows
        the bar by itself; with just a cursor it would be in the way. */
     this.openedFor = null;
-    /* Set until the cell has been brought into sight, on a phone. */
+    /* Set until the cell has been brought into sight, on phones and tablets. */
     this.reveal = false;
     this.win = view.dom.ownerDocument.defaultView || window;
     this.schedule = this.schedule.bind(this);
@@ -1485,7 +1485,7 @@ class TableWatcher {
       onClick: () => {
         const target = this.takeTarget();
         this.openedFor = target && target.widget;
-        this.reveal = Platform.isPhone;
+        this.reveal = Platform.isMobile;
         this.schedule();
       },
     });
@@ -1587,8 +1587,7 @@ class TableWatcher {
     });
     const list = doc.createElement('div');
     list.className = 'tc-popup';
-    /* Next to the row on a phone, where the row would cut it off. */
-    (Platform.isPhone ? bar.el : holder).appendChild(list);
+    holder.appendChild(list);
     const popup = { holder, button, list };
     bar.popups.push(popup);
     return popup;
@@ -1760,6 +1759,10 @@ class TableWatcher {
     const open = this.bar.popups.find(({ holder }) => holder.classList.contains('is-open'));
     if (!open) return;
     const { holder, list, cards } = open;
+    /* Next to the row on a phone, where the row would cut it off. Decided here,
+       as a tablet showing two apps side by side turns into a phone. */
+    const home = Platform.isPhone ? this.bar.el : holder;
+    if (list.parentElement !== home) home.appendChild(list);
     const frame = this.viewport();
     list.style.maxWidth = `${frame.width - 8}px`;
     list.style.left = '0px';
@@ -1768,18 +1771,20 @@ class TableWatcher {
     const left = Math.max(Math.min(wanted, frame.right - 4 - box.width), frame.left + 4);
     list.style.left = `${left - box.left}px`;
     if (cards) this.fitGallery(list, cards, frame);
-    else if (Platform.isPhone) {
+    else if (Platform.isMobile) {
       /* Below the bar the colours would lie on the cell they are for. */
       this.putList(list, this.bar.el.getBoundingClientRect().top - frame.top >= box.height + 8);
     }
   }
 
-  /* Above the bar, or below it, where the stylesheet puts it. */
+  /* Above the bar, or below it. The stylesheet puts it right below the button,
+     where a finger could not reach the second row of the bar any more. */
   putList(list, up) {
-    const { bottom } = list.offsetParent.getBoundingClientRect();
-    const gap = bottom - this.bar.el.getBoundingClientRect().top + 4;
-    list.style.top = up ? 'auto' : '';
-    list.style.bottom = up ? `${gap}px` : '';
+    const bar = this.bar.el.getBoundingClientRect();
+    const around = list.offsetParent.getBoundingClientRect();
+    const below = Platform.isMobile ? `${bar.bottom - around.top + 4}px` : '';
+    list.style.top = up ? 'auto' : below;
+    list.style.bottom = up ? `${around.bottom - bar.top + 4}px` : '';
   }
 
   /* Upwards where there is room, so that the table stays in sight, otherwise
@@ -1789,13 +1794,18 @@ class TableWatcher {
     const bar = this.bar.el.getBoundingClientRect();
     const above = bar.top - frame.top - 8;
     const below = frame.bottom - bar.bottom - NOTE_ROOM;
-    /* On a phone all of it scrolls, elsewhere just the cards. */
-    const scrolled = Platform.isPhone ? list : cards;
+    const scrolled = list.classList.contains('is-low') ? list : cards;
     const full = list.offsetHeight + scrolled.scrollHeight - scrolled.clientHeight;
-    const height = Math.min(full, GALLERY_HEIGHT);
-    const up = above >= Math.min(height, below);
+    const up = above >= Math.min(full, GALLERY_HEIGHT, below);
     this.putList(list, up);
-    list.style.maxHeight = `${Math.max(Math.min(up ? above : below, GALLERY_HEIGHT), 160)}px`;
+    let height = Math.max(Math.min(up ? above : below, GALLERY_HEIGHT), 160);
+    if (Platform.isMobile) {
+      /* Not behind Obsidian's own buttons above the keyboard. */
+      height = Math.max(Math.min(height, up ? above : frame.bottom - bar.bottom - 8), 96);
+    }
+    list.style.maxHeight = `${height}px`;
+    /* With little room all of it scrolls, otherwise just the cards. */
+    setClass(list, 'is-low', Platform.isPhone || (Platform.isMobile && height < 240));
   }
 
   /* A line next to the bar: a question, what just happened, or a field for a
