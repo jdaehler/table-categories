@@ -338,6 +338,10 @@ body {
   grid-area: 1 / 7;
 }
 
+.tc-prefix {
+  white-space: nowrap;
+}
+
 /* Shows that the name of the category opens a choice. */
 .tc-arrow {
   --icon-size: var(--icon-xs);
@@ -523,6 +527,11 @@ body {
 
 .tc-gallery.is-low > * {
   flex: none;
+}
+
+/* Below the cards nobody would find the header column there. */
+.tc-gallery.is-low .tc-switches {
+  order: -1;
 }
 
 .tc-gallery.is-low .tc-cards {

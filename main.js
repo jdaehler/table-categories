@@ -42,7 +42,6 @@ const { EditorState } = require('@codemirror/state');
 
 const TEXTS_DE = {
   bar: 'Tabelle formatieren',
-  cell: 'Zelle',
   bg: 'Hintergrund',
   fg: 'Schriftfarbe',
   bold: 'Fett',
@@ -54,16 +53,17 @@ const TEXTS_DE = {
   brushDone: 'Format übertragen.',
   brushTheme: 'Diese Farbe kommt vom Theme und lässt sich nicht übertragen.',
   again: 'Noch mal',
-  table: 'Tabelle',
   align: 'Ausrichtung der Spalte',
-  headColumn: 'Kopfspalte',
   width: 'Breite ziehen, Doppelklick: automatisch',
   clearAll: 'Formatierung der ganzen Tabelle löschen',
   category: 'Kategorie',
+  categoryHint: 'Aussehen der ganzen Tabelle',
   noCategory: 'Ohne Kategorie',
-  none: 'Ohne',
-  lostCategory: 'Kategorie fehlt',
+  none: 'ohne',
+  lost: 'fehlt',
   extras: 'Dazu',
+  column: 'Kopfspalte',
+  columnHint: 'Erste Spalte wie die Kopfzeile',
   stripes: 'Streifen',
   stripesHint: 'Jede zweite Zeile hinterlegen',
   lines: 'Nur Linien',
@@ -132,7 +132,6 @@ const TEXTS_DE = {
 };
 const TEXTS_EN = {
   bar: 'Format table',
-  cell: 'Cell',
   bg: 'Background',
   fg: 'Text color',
   bold: 'Bold',
@@ -144,16 +143,17 @@ const TEXTS_EN = {
   brushDone: 'Format painted.',
   brushTheme: 'This color comes from the theme and cannot be painted.',
   again: 'Once more',
-  table: 'Table',
   align: 'Column alignment',
-  headColumn: 'Header column',
   width: 'Drag to change the width, double-click: automatic',
   clearAll: 'Clear the formatting of the whole table',
   category: 'Category',
+  categoryHint: 'Look of the whole table',
   noCategory: 'No category',
-  none: 'None',
-  lostCategory: 'Category missing',
+  none: 'none',
+  lost: 'missing',
   extras: 'Plus',
+  column: 'Header column',
+  columnHint: 'First column like the header row',
   stripes: 'Stripes',
   stripesHint: 'Shade every other row',
   lines: 'Lines only',
@@ -1599,23 +1599,17 @@ class TableWatcher {
     rowEl.className = 'tc-bar-row';
     el.appendChild(rowEl);
 
-    /* The label in front says what the buttons act on. Without it nobody
-       could tell that one works on a cell and the other on the table. */
-    const group = (label) => {
+    const group = () => {
       const groupEl = doc.createElement('div');
       groupEl.className = 'tc-bar-group';
       groupEl.setAttribute('role', 'group');
-      groupEl.setAttribute('aria-label', label);
-      const name = doc.createElement('span');
-      name.className = 'tc-bar-label';
-      name.textContent = label;
-      groupEl.appendChild(name);
       rowEl.appendChild(groupEl);
       return groupEl;
     };
 
     const bar = { el, popups: [], palettes: {} };
-    const cell = group(TEXTS.cell);
+    /* What works on the marked cells, in the order of a word processor. */
+    const cell = group();
     this.addPalette(bar, cell, 'bg', 'lucide-paint-bucket');
     this.addPalette(bar, cell, 'fg', 'lucide-baseline');
     bar.styles = {};
@@ -1626,6 +1620,11 @@ class TableWatcher {
         onClick: () => this.run((...found) => toggleStyle(kind)(...found, this.bar.heavy)),
       });
     }
+    bar.align = this.addButton(cell, {
+      label: TEXTS.align,
+      icon: 'lucide-align-left',
+      onClick: () => this.run(turnAlign),
+    });
     this.addButton(cell, {
       label: TEXTS.clearFormat,
       icon: 'lucide-remove-formatting',
@@ -1637,18 +1636,10 @@ class TableWatcher {
       onClick: () => this.pressBrush(),
     });
 
-    const table = group(TEXTS.table);
+    /* The whole table. Everything a category keeps is behind its button. The
+       eraser is not: it also takes what the cells have of their own. */
+    const table = group();
     this.addGallery(bar, table);
-    bar.align = this.addButton(table, {
-      label: TEXTS.align,
-      icon: 'lucide-align-left',
-      onClick: () => this.run(turnAlign),
-    });
-    bar.headColumn = this.addButton(table, {
-      label: TEXTS.headColumn,
-      icon: 'lucide-panel-left',
-      onClick: () => this.run(toggleSwitch('column')),
-    });
     this.addButton(table, {
       label: TEXTS.clearAll,
       icon: 'lucide-eraser',
@@ -1714,8 +1705,7 @@ class TableWatcher {
   /* The categories, each with a small picture of itself. */
   addGallery(bar, parent) {
     const popup = this.addPopup(bar, parent, {
-      label: TEXTS.category,
-      icon: 'lucide-layout-grid',
+      label: TEXTS.categoryHint,
       text: TEXTS.none,
     });
     const doc = parent.ownerDocument;
@@ -1736,6 +1726,7 @@ class TableWatcher {
       return row;
     };
     const extras = addRow(TEXTS.extras);
+    extras.classList.add('tc-switches');
     const addSwitch = (name, icon) =>
       this.addButton(extras, {
         label: TEXTS[`${name}Hint`],
@@ -1744,6 +1735,7 @@ class TableWatcher {
         onClick: () => this.run(toggleSwitch(name), true),
       });
     const switches = {
+      column: addSwitch('column', 'lucide-panel-left'),
       stripes: addSwitch('stripes', 'lucide-rows-3'),
       lines: addSwitch('lines', 'lucide-align-justify'),
     };
@@ -1767,9 +1759,14 @@ class TableWatcher {
       text: TEXTS.paste,
       onClick: () => this.pasteCategories(),
     });
-    /* The only button with a word next to its symbol: like the box with the
-       styles in a word processor it says which one the table has. */
+    /* The only button with words: like the box with the styles in a word
+       processor it says which one the table has. "Category:" stands apart from
+       the name, so that a long name is cut and this is not. */
     const text = popup.button.querySelector('.tc-text');
+    const prefix = doc.createElement('span');
+    prefix.className = 'tc-prefix';
+    prefix.textContent = `${TEXTS.category}:`;
+    text.before(prefix);
     const arrow = doc.createElement('span');
     arrow.className = 'tc-icon tc-arrow';
     setIcon(arrow, 'lucide-chevron-down');
@@ -2183,7 +2180,7 @@ class TableWatcher {
 
   /* Lights up what the chosen cells already have. */
   showState(target, { table, getLine }) {
-    const { palettes, gallery, styles, align, headColumn } = this.bar;
+    const { palettes, gallery, styles, align } = this.bar;
     for (const kind of Object.keys(palettes)) {
       const now = commonRule(getLine, table, target.cells, kind);
       for (const name of COLORS[kind]) {
@@ -2206,7 +2203,7 @@ class TableWatcher {
     const look = tableLook(getLine, table);
     const { category } = look;
     const id = category && category.id;
-    const name = look.lost ? TEXTS.lostCategory : category ? nameOf(category) : TEXTS.none;
+    const name = look.lost ? TEXTS.lost : category ? nameOf(category) : TEXTS.none;
     if (gallery.text.textContent !== name) gallery.text.textContent = name;
     for (const { id: own, card } of gallery.cards) {
       setClass(card, 'is-active', own === id && !look.lost);
@@ -2214,7 +2211,6 @@ class TableWatcher {
     for (const key of Object.keys(gallery.switches)) {
       setClass(gallery.switches[key], 'is-active', look[key]);
     }
-    setClass(headColumn, 'is-active', look.column);
 
     /* Only what is in data.json can be taken out of it. */
     const { remove } = gallery;
