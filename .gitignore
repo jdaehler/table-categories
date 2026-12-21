@@ -1,2 +1,6 @@
 .DS_Store
 Backups/
+
+# Made by "npm run build" from src/main.js. It reaches users only as a
+# release asset.
+/main.js

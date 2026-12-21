@@ -34,7 +34,8 @@ Pull requests for a new language are welcome.
 For anything larger than a typo, open an issue first so we can agree on the
 approach before you spend time on it.
 
-There is no build step. `main.js` is plain JavaScript and ships as it is. The
+The source is `src/main.js`, plain JavaScript. `npm run build` copies it to
+`main.js`, which is what Obsidian loads; there is nothing else to build. The
 tests are not part of this repository. Say in the pull request what you
 tried, and they will be run for you.
 
