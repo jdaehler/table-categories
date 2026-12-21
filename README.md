@@ -81,6 +81,8 @@ Under Settings → Table Categories you see every category with the number of
 tables that use it, the ready-made ones and your own in two groups. Click the
 heading of a group to fold it. The question mark next to it opens a short guide.
 
+![The settings page with the ready-made categories and one of your own](screenshots/settings.png)
+
 - The pencil opens a category below its row: colors of the header row and the
   cells, header column, stripes and lines. Each click changes every table in
   that category at once. "Cancel" brings back the look it had when you opened
