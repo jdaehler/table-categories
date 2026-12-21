@@ -242,8 +242,13 @@ body {
   padding: var(--size-2-2) var(--size-4-2);
 }
 
+/* A box of its own that wraps like the bar, not "display: contents", which
+   Obsidian's review flags for older versions. Measured on 2026-12-21: every
+   button stays where it was, at every width. */
 .tc-bar-row {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2) var(--size-4-2);
 }
 
 .tc-bar-group {
@@ -498,6 +503,7 @@ body {
 
 .is-phone .tc-bar-row {
   display: flex;
+  flex-wrap: nowrap;
   gap: var(--size-4-2);
   min-width: 0;
   padding-inline: var(--size-4-2);
