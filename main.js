@@ -114,11 +114,12 @@ const TEXTS_DE = {
     'Markiere Zellen einer Tabelle, dann erscheint über ihr die Leiste. Für eine einzelne Zelle klickst du hinein und dann auf das Paletten-Symbol an der Ecke der Tabelle.',
     'Die Symbole links formatieren die markierten Zellen. Fährst du mit dem Zeiger auf ein Symbol, siehst du seinen Namen.',
     'Der Knopf „Kategorie“ wählt das Aussehen der ganzen Tabelle. Änderst du eine Kategorie, folgen alle Tabellen darin.',
+    'Eine eigene Kategorie speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
   ],
+  help: 'Hilfe',
+  close: 'Schließen',
   readyTitle: 'Fertige Kategorien',
-  readyHint: 'Geänderte lassen sich hier zurücksetzen.',
   ownTitle: 'Eigene Kategorien',
-  ownHint: 'Neue speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
   changedBadge: 'geändert',
   rename: 'Umbenennen',
   renamed: (old, name) => `„${old}“ heißt jetzt „${name}“.`,
@@ -225,11 +226,12 @@ const TEXTS_EN = {
     'Mark some cells of a table and the bar appears above it. For a single cell, click into it and then on the palette icon at the corner of the table.',
     'The symbols on the left format the marked cells. Rest the pointer on a symbol to see its name.',
     'The “Category” button sets the look of the whole table. Change a category and every table in it follows.',
+    'To save a category of your own, go to a table and choose “Category” → “Save as category”.',
   ],
+  help: 'Help',
+  close: 'Close',
   readyTitle: 'Ready-made categories',
-  readyHint: 'Changed ones can be reset here.',
   ownTitle: 'Your own categories',
-  ownHint: 'To save a new one, go to a table and choose “Category” → “Save as category”.',
   changedBadge: 'changed',
   rename: 'Rename',
   renamed: (old, name) => `“${old}” is now called “${name}”.`,
@@ -2796,17 +2798,14 @@ class CategorySettings extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass('tc-settings');
     this.lines = [];
+    this.help = this.addHelp();
 
-    const start = this.addGroup(TEXTS.startTitle).list;
-    TEXTS.startSteps.forEach((step, n) => new Setting(start).setName(`${n + 1}. ${step}`));
-    new Setting(start).setDesc(TEXTS.version(this.plugin.manifest.version));
-
-    const section = (title, hint) => {
-      const { list, end } = this.addGroup(title);
-      return { list, hint, line: this.addLine(end) };
+    const section = (title, help) => {
+      const { list, end } = this.addGroup(title, help);
+      return { list, line: this.addLine(end) };
     };
-    const ready = section(TEXTS.readyTitle, TEXTS.readyHint);
-    const own = section(TEXTS.ownTitle, TEXTS.ownHint);
+    const ready = section(TEXTS.readyTitle, () => this.toggleHelp());
+    const own = section(TEXTS.ownTitle);
 
     const takeGroup = this.addGroup(TEXTS.takeTitle);
     const take = new Setting(takeGroup.list).setDesc(TEXTS.takeHint);
@@ -2832,19 +2831,46 @@ class CategorySettings extends PluginSettingTab {
   /* A heading, the place for the rows below it and the place for the line
      after them. Obsidian draws its own pages in groups; where it has no
      SettingGroup, the heading stands alone. The line goes inside the group:
-     between two groups it would take the space above the second heading. */
-  addGroup(title) {
+     between two groups it would take the space above the second heading.
+     "help" puts the question mark into the heading. */
+  addGroup(title, help) {
     const { containerEl } = this;
+    const addHelp = (button) =>
+      button.setIcon('lucide-help-circle').setTooltip(TEXTS.help).onClick(help);
     if (typeof SettingGroup === 'function') {
       const group = new SettingGroup(containerEl).setHeading(title);
+      if (help) group.addExtraButton(addHelp);
       return { list: group.listEl, end: group.groupEl };
     }
-    new Setting(containerEl).setName(title).setHeading();
+    const heading = new Setting(containerEl).setName(title).setHeading();
+    if (help) heading.addExtraButton(addHelp);
     return { list: containerEl.createDiv(), end: containerEl };
+  }
+
+  /* How to start, at the top and closed until the question mark opens it:
+     spelled out on the page it took more room than the categories. */
+  addHelp() {
+    const el = this.containerEl.createDiv({ cls: 'tc-help' });
+    el.createDiv({ cls: 'tc-help-title', text: TEXTS.startTitle });
+    const steps = el.createEl('ol');
+    TEXTS.startSteps.forEach((step) => steps.createEl('li', { text: step }));
+    const foot = el.createDiv({ cls: 'tc-help-foot' });
+    foot.createSpan({
+      cls: 'setting-item-description',
+      text: TEXTS.version(this.plugin.manifest.version),
+    });
+    const close = foot.createEl('button', { text: TEXTS.close });
+    close.addEventListener('click', () => this.toggleHelp());
+    return el;
+  }
+
+  toggleHelp() {
+    if (this.help) this.help.toggleClass('is-shown', !this.help.hasClass('is-shown'));
   }
 
   hide() {
     this.parts = null;
+    this.help = null;
     this.lines = [];
     this.counting = null;
     this.containerEl.empty();
@@ -2855,10 +2881,8 @@ class CategorySettings extends PluginSettingTab {
   drawLists() {
     if (!this.parts) return;
     const { ready, own } = this.parts;
-    for (const { list, hint } of [ready, own]) {
-      list.empty();
-      new Setting(list).setDesc(hint);
-    }
+    ready.list.empty();
+    own.list.empty();
     const rows = new Map();
     for (const category of categories) {
       const where = category.own ? own : ready;

@@ -554,6 +554,40 @@ body {
   font-size: var(--font-ui-small);
 }
 
+/* How to start, closed until the question mark opens it. */
+.tc-settings .tc-help {
+  display: none;
+  margin-bottom: var(--size-4-4);
+  padding: var(--size-4-3) var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background-color: var(--background-secondary);
+}
+
+.tc-settings .tc-help.is-shown {
+  display: block;
+}
+
+.tc-settings .tc-help-title {
+  font-weight: var(--font-semibold);
+}
+
+.tc-settings .tc-help ol {
+  margin: var(--size-4-2) 0;
+  padding-inline-start: 1.4em;
+}
+
+.tc-settings .tc-help li {
+  margin-bottom: var(--size-2-2);
+}
+
+.tc-settings .tc-help-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
 .tc-settings .tc-row .tc-preview {
   flex: none;
   width: 48px;
