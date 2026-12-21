@@ -82,7 +82,7 @@ const TEXTS_DE = {
   forAll: 'Für alle übernehmen',
   onlyHere: 'Nur hier',
   changed: (name, count) =>
-    `„${name}“ geändert${count === null ? '' : `, ${count} ${count === 1 ? 'Tabelle folgt' : 'Tabellen folgen'}`}.`,
+    `„${name}“ geändert${count === null ? '' : count === 0 ? ', keine Tabelle folgt' : `, ${count} ${count === 1 ? 'Tabelle folgt' : 'Tabellen folgen'}`}.`,
   undo: 'Zurück',
   done: 'Fertig',
   remove: 'Kategorie löschen',
@@ -94,9 +94,9 @@ const TEXTS_DE = {
   resetHint: 'Ursprüngliches Aussehen zurückholen',
   take: 'Mitnehmen',
   copy: 'Kopieren',
-  copyHint: 'Alle eigenen Kategorien kopieren',
+  copyHint: 'Eigene und geänderte Kategorien kopieren',
   copied: (count) =>
-    `${count} eigene ${count === 1 ? 'Kategorie' : 'Kategorien'} kopiert. Öffne jetzt das andere Notizbuch und klick dort auf „Einfügen“.`,
+    `${count} ${count === 1 ? 'Kategorie' : 'Kategorien'} kopiert. Öffne jetzt das andere Notizbuch und klick dort auf „Einfügen“.`,
   copyNone: 'Du hast hier noch keine eigenen Kategorien.',
   paste: 'Einfügen',
   pasteHint: 'Kopierte Kategorien in dieses Notizbuch einfügen',
@@ -202,7 +202,7 @@ const TEXTS_EN = {
   forAll: 'Apply to all',
   onlyHere: 'Only here',
   changed: (name, count) =>
-    `“${name}” changed${count === null ? '' : `, ${count} ${count === 1 ? 'table follows' : 'tables follow'}`}.`,
+    `“${name}” changed${count === null ? '' : count === 0 ? ', no table follows' : `, ${count} ${count === 1 ? 'table follows' : 'tables follow'}`}.`,
   undo: 'Undo',
   done: 'Done',
   remove: 'Delete category',
@@ -214,9 +214,9 @@ const TEXTS_EN = {
   resetHint: 'Bring back the original look',
   take: 'Take along',
   copy: 'Copy',
-  copyHint: 'Copy all your own categories',
+  copyHint: 'Copy your own and changed categories',
   copied: (count) =>
-    `${count} of your own ${count === 1 ? 'category' : 'categories'} copied. Now open the other vault and click “Paste” there.`,
+    `${count} ${count === 1 ? 'category' : 'categories'} copied. Now open the other vault and click “Paste” there.`,
   copyNone: 'You have no categories of your own here yet.',
   paste: 'Paste',
   pasteHint: 'Paste copied categories into this vault',
