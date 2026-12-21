@@ -1,9 +1,0 @@
-{
-  "name": "table-categories",
-  "private": true,
-  "description": "Obsidian plugin. The source is src/main.js, plain JavaScript; the build copies it to main.js.",
-  "license": "MIT",
-  "scripts": {
-    "build": "node -e \"require('fs').copyFileSync('src/main.js', 'main.js')\""
-  }
-}

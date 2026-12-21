@@ -1,8 +1,7 @@
 name: Attest release assets
 
 # Proves that the released main.js, manifest.json and styles.css are the
-# files this repository gives at the release tag. main.js is made by the
-# build from src/main.js.
+# files that sit in this repository at the release tag.
 on:
   release:
     types: [published]
@@ -29,8 +28,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name }}
-
-      - run: npm run build
 
       - uses: actions/attest-build-provenance@v4
         with:
