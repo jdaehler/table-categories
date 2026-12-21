@@ -116,7 +116,7 @@ const TEXTS_DE = {
     'Die Symbole links formatieren die markierten Zellen. Fährst du mit dem Zeiger auf ein Symbol, siehst du seinen Namen.',
     'Der Knopf „Kategorie“ wählt das Aussehen der ganzen Tabelle. Änderst du eine Kategorie, folgen alle Tabellen darin.',
     'Eine Kategorie änderst du hier mit dem Stift oder an einer Tabelle mit „Für alle übernehmen“. Bei einer fertigen holt der Rückpfeil ihr ursprüngliches Aussehen zurück.',
-    'Eine eigene Kategorie speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
+    'Eine eigene Kategorie legst du hier mit „Neue Kategorie“ oder dem Kopier-Symbol an, oder an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
   ],
   help: 'Hilfe',
   close: 'Schließen',
@@ -124,6 +124,9 @@ const TEXTS_DE = {
   ownTitle: 'Eigene Kategorien',
   changedBadge: 'geändert',
   edit: 'Bearbeiten',
+  newCategory: 'Neue Kategorie',
+  copyAs: 'Als eigene Kategorie kopieren',
+  copyName: (name) => `${name} (Kopie)`,
   editHead: 'Kopfzeile',
   editCells: 'Zellen',
   editOriginal: 'Ursprüngliches Aussehen',
@@ -233,7 +236,7 @@ const TEXTS_EN = {
     'The symbols on the left format the marked cells. Rest the pointer on a symbol to see its name.',
     'The “Category” button sets the look of the whole table. Change a category and every table in it follows.',
     'Change a category here with the pencil, or at a table with “Apply to all”. For a ready-made one, the arrow brings back its original look.',
-    'To save a category of your own, go to a table and choose “Category” → “Save as category”.',
+    'Create a category of your own here with “New category” or the copy symbol, or at a table with “Category” → “Save as category”.',
   ],
   help: 'Help',
   close: 'Close',
@@ -241,6 +244,9 @@ const TEXTS_EN = {
   ownTitle: 'Your own categories',
   changedBadge: 'changed',
   edit: 'Edit',
+  newCategory: 'New category',
+  copyAs: 'Copy as your own category',
+  copyName: (name) => `${name} (copy)`,
   editHead: 'Header row',
   editCells: 'Cells',
   editOriginal: 'Original look',
@@ -389,6 +395,13 @@ function nameProblem(name, id) {
   const same = (category) =>
     category.id !== id && nameOf(category).toLowerCase() === name.toLowerCase();
   return categories.some(same) ? TEXTS.nameTaken : '';
+}
+
+/* A name no other category has yet: "New category", "New category 2" … */
+function freeName(base) {
+  let name = base;
+  for (let n = 2; nameProblem(name, null); n++) name = `${base} ${n}`;
+  return name;
 }
 
 /* Starts with the name, so that the note can be read without the plugin. The
@@ -2942,6 +2955,9 @@ class CategorySettings extends PluginSettingTab {
     if (!owned) {
       new Setting(own.list).setDesc(TEXTS.copyNone).settingEl.addClass('tc-empty');
     }
+    new Setting(own.list).addButton((button) =>
+      button.setButtonText(TEXTS.newCategory).onClick(() => this.addCategory(null))
+    ).settingEl.addClass('tc-new');
     const asked = {};
     this.counting = asked;
     this.plugin.tableCounts().then((counts) => {
@@ -2960,6 +2976,12 @@ class CategorySettings extends PluginSettingTab {
         .setIcon('lucide-pencil')
         .setTooltip(TEXTS.edit)
         .onClick(() => this.toggleEdit(category))
+    );
+    row.addExtraButton((button) =>
+      button
+        .setIcon('lucide-copy')
+        .setTooltip(TEXTS.copyAs)
+        .onClick(() => this.addCategory(category))
     );
     if (category.changed) {
       row.nameEl.createSpan({ cls: 'tc-badge', text: TEXTS.changedBadge });
@@ -3023,6 +3045,26 @@ class CategorySettings extends PluginSettingTab {
       ? null
       : { id: category.id, before: this.plugin.entries, name: nameOf(category), problem: '' };
     this.drawLists();
+  }
+
+  /* A new category of one's own, open for its name and look: blue to start
+     with, or a copy of "source". "Cancel" takes it away again. */
+  addCategory(source) {
+    const before = this.plugin.entries;
+    const name = freeName(source ? TEXTS.copyName(nameOf(source)) : TEXTS.newCategory);
+    const look = source ? pickLook(source) : { head: 'solid-blue', body: 'none' };
+    const id = newId(name);
+    this.closeLines();
+    this.editing = { id, before, name, problem: '' };
+    if (!this.plugin.store([...before, { id, name, ...look }])) {
+      this.editing = null;
+      return;
+    }
+    const input = this.containerEl.querySelector('.tc-editor input[type="text"]');
+    if (input) {
+      input.focus();
+      input.select();
+    }
   }
 
   buildEditor(category) {
