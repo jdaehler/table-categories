@@ -139,12 +139,6 @@ under Settings → Community plugins.
 
 It needs Obsidian 1.12.4 or newer.
 
-## Not tested yet
-
-The plugin was built and tested on a Mac, tried on an iPad and briefly on an
-iPhone. The settings page has only been checked on a Mac. Windows, Linux and
-Android have not been tested.
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
