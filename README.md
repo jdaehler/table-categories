@@ -146,6 +146,11 @@ Obsidian 1.12.4 or newer. Works on desktop and mobile.
 What each version brought is on the
 [releases page](https://github.com/jdaehler/table-categories/releases).
 
+## See also
+
+[Explorer Categories](https://github.com/jdaehler/explorer-categories), by the
+same author: assign categories to folders and color the file explorer by them.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
