@@ -1,0 +1,9 @@
+{
+  "name": "table-categories",
+  "private": true,
+  "description": "Obsidian plugin. main.js is written by hand, so the build does nothing.",
+  "license": "MIT",
+  "scripts": {
+    "build": "echo \"main.js is written by hand, there is nothing to build.\""
+  }
+}
