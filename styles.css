@@ -701,3 +701,24 @@ body {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+
+/* On a phone Obsidian stacks every setting in a modal and makes every button
+   as wide as the screen. A category stays in one line, the colours stay small,
+   and the label above them takes only the room it needs. */
+.is-phone .modal .tc-settings .setting-item.tc-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.is-phone .modal .tc-settings .setting-item.tc-row .setting-item-control {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.is-phone .modal .tc-settings .tc-colors .setting-item-info {
+  flex: none;
+}
+
+.is-phone .modal .tc-settings .tc-colors .setting-item-control button.tc-swatch {
+  width: 26px;
+}
