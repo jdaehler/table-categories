@@ -583,9 +583,41 @@ body {
 
 .tc-settings .tc-help-foot {
   display: flex;
+  justify-content: flex-end;
+}
+
+/* Headings that open and close their rows, with the number of rows. */
+.tc-settings .tc-heading {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
+  gap: var(--size-2-2);
+}
+
+.tc-settings .tc-fold {
+  cursor: pointer;
+}
+
+.tc-settings .tc-fold-arrow {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.tc-settings .tc-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+}
+
+.tc-settings .tc-count:empty {
+  display: none;
+}
+
+.tc-settings .tc-folded {
+  display: none;
+}
+
+.tc-settings .tc-version {
+  margin-top: var(--size-4-4);
 }
 
 .tc-settings .tc-row .tc-preview {

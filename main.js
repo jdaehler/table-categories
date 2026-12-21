@@ -91,6 +91,7 @@ const TEXTS_DE = {
   removeYes: 'Löschen',
   removed: (name) => `„${name}“ gelöscht.`,
   reset: 'Kategorie zurücksetzen',
+  resetHint: 'Ursprüngliches Aussehen zurückholen',
   take: 'Mitnehmen',
   copy: 'Kopieren',
   copyHint: 'Alle eigenen Kategorien kopieren',
@@ -114,6 +115,7 @@ const TEXTS_DE = {
     'Markiere Zellen einer Tabelle, dann erscheint über ihr die Leiste. Für eine einzelne Zelle klickst du hinein und dann auf das Paletten-Symbol an der Ecke der Tabelle.',
     'Die Symbole links formatieren die markierten Zellen. Fährst du mit dem Zeiger auf ein Symbol, siehst du seinen Namen.',
     'Der Knopf „Kategorie“ wählt das Aussehen der ganzen Tabelle. Änderst du eine Kategorie, folgen alle Tabellen darin.',
+    'Eine Kategorie änderst du an einer Tabelle: Aussehen anpassen, dann „Für alle übernehmen“. Bei einer fertigen holt der Rückpfeil hier ihr ursprüngliches Aussehen zurück.',
     'Eine eigene Kategorie speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
   ],
   help: 'Hilfe',
@@ -203,6 +205,7 @@ const TEXTS_EN = {
   removeYes: 'Delete',
   removed: (name) => `“${name}” deleted.`,
   reset: 'Reset category',
+  resetHint: 'Bring back the original look',
   take: 'Take along',
   copy: 'Copy',
   copyHint: 'Copy all your own categories',
@@ -226,6 +229,7 @@ const TEXTS_EN = {
     'Mark some cells of a table and the bar appears above it. For a single cell, click into it and then on the palette icon at the corner of the table.',
     'The symbols on the left format the marked cells. Rest the pointer on a symbol to see its name.',
     'The “Category” button sets the look of the whole table. Change a category and every table in it follows.',
+    'Change a category at a table: adjust the look, then choose “Apply to all”. For a ready-made one, the arrow here brings back its original look.',
     'To save a category of your own, go to a table and choose “Category” → “Save as category”.',
   ],
   help: 'Help',
@@ -2800,12 +2804,13 @@ class CategorySettings extends PluginSettingTab {
     this.lines = [];
     this.help = this.addHelp();
 
-    const section = (title, help) => {
-      const { list, end } = this.addGroup(title, help);
-      return { list, line: this.addLine(end) };
+    const section = (title, how) => {
+      const { list, count, end } = this.addGroup(title, how);
+      return { list, count, line: this.addLine(end) };
     };
-    const ready = section(TEXTS.readyTitle, () => this.toggleHelp());
-    const own = section(TEXTS.ownTitle);
+    /* The ready-made ones are rarely needed here, so they start closed. */
+    const ready = section(TEXTS.readyTitle, { fold: 'closed', help: () => this.toggleHelp() });
+    const own = section(TEXTS.ownTitle, { fold: 'open' });
 
     const takeGroup = this.addGroup(TEXTS.takeTitle);
     const take = new Setting(takeGroup.list).setDesc(TEXTS.takeHint);
@@ -2823,28 +2828,59 @@ class CategorySettings extends PluginSettingTab {
           .setTooltip(TEXTS.pasteHint)
           .onClick(() => pasteFromClipboard(this.plugin, takeLine))
       );
+    containerEl.createDiv({
+      cls: 'setting-item-description tc-version',
+      text: TEXTS.version(this.plugin.manifest.version),
+    });
 
     this.parts = { ready, own };
     this.drawLists();
   }
 
-  /* A heading, the place for the rows below it and the place for the line
-     after them. Obsidian draws its own pages in groups; where it has no
-     SettingGroup, the heading stands alone. The line goes inside the group:
-     between two groups it would take the space above the second heading.
+  /* A group like those on Obsidian's own pages, built only from what
+     SettingGroup offers to plugins (since Obsidian 1.11.0). Hands back the
+     place for the rows, the number next to the heading and the place for the
+     line: right after the rows, inside the group, because between two groups
+     it would take the space above the second heading.
+     "fold" ('open' or 'closed') lets the heading open and close the rows,
      "help" puts the question mark into the heading. */
-  addGroup(title, help) {
-    const { containerEl } = this;
-    const addHelp = (button) =>
-      button.setIcon('lucide-help-circle').setTooltip(TEXTS.help).onClick(help);
-    if (typeof SettingGroup === 'function') {
-      const group = new SettingGroup(containerEl).setHeading(title);
-      if (help) group.addExtraButton(addHelp);
-      return { list: group.listEl, end: group.groupEl };
+  addGroup(title, { fold, help } = {}) {
+    const group = new SettingGroup(this.containerEl);
+    const list = group.listEl;
+    /* Built with Obsidian's createFragment: the settings may open in a
+       window of their own, and a fragment made there is not taken as one. */
+    let heading = null;
+    const text = createFragment((frag) => {
+      heading = frag.createSpan({ cls: 'tc-heading' });
+    });
+    heading.createSpan({ text: title });
+    const count = heading.createSpan({ cls: 'tc-count' });
+    if (fold) {
+      const arrow = createSpan({ cls: 'tc-fold-arrow' });
+      heading.prepend(arrow);
+      heading.addClass('tc-fold');
+      heading.setAttribute('role', 'button');
+      heading.tabIndex = 0;
+      const turn = (open) => {
+        setClass(list, 'tc-folded', !open);
+        heading.setAttribute('aria-expanded', String(open));
+        setIcon(arrow, open ? 'lucide-chevron-down' : 'lucide-chevron-right');
+      };
+      turn(fold === 'open');
+      heading.addEventListener('click', () => turn(list.classList.contains('tc-folded')));
+      heading.addEventListener('keydown', (evt) => {
+        if (evt.key !== 'Enter' && evt.key !== ' ') return;
+        evt.preventDefault();
+        turn(list.classList.contains('tc-folded'));
+      });
     }
-    const heading = new Setting(containerEl).setName(title).setHeading();
-    if (help) heading.addExtraButton(addHelp);
-    return { list: containerEl.createDiv(), end: containerEl };
+    group.setHeading(text);
+    if (help) {
+      group.addExtraButton((button) =>
+        button.setIcon('lucide-help-circle').setTooltip(TEXTS.help).onClick(help)
+      );
+    }
+    return { list, count, end: list.parentElement };
   }
 
   /* How to start, at the top and closed until the question mark opens it:
@@ -2855,10 +2891,6 @@ class CategorySettings extends PluginSettingTab {
     const steps = el.createEl('ol');
     TEXTS.startSteps.forEach((step) => steps.createEl('li', { text: step }));
     const foot = el.createDiv({ cls: 'tc-help-foot' });
-    foot.createSpan({
-      cls: 'setting-item-description',
-      text: TEXTS.version(this.plugin.manifest.version),
-    });
     const close = foot.createEl('button', { text: TEXTS.close });
     close.addEventListener('click', () => this.toggleHelp());
     return el;
@@ -2888,7 +2920,10 @@ class CategorySettings extends PluginSettingTab {
       const where = category.own ? own : ready;
       rows.set(category.id, this.addRow(where, category));
     }
-    if (!categories.some((category) => category.own)) {
+    const owned = categories.filter((category) => category.own).length;
+    ready.count.textContent = String(categories.length - owned);
+    own.count.textContent = String(owned);
+    if (!owned) {
       new Setting(own.list).setDesc(TEXTS.copyNone).settingEl.addClass('tc-empty');
     }
     const asked = {};
@@ -2908,7 +2943,7 @@ class CategorySettings extends PluginSettingTab {
       row.addExtraButton((button) =>
         button
           .setIcon('lucide-undo-2')
-          .setTooltip(TEXTS.reset)
+          .setTooltip(TEXTS.resetHint)
           .onClick(() => this.reset(line, category))
       );
     }
