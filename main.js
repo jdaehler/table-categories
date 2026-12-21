@@ -2949,6 +2949,15 @@ class CategorySettings extends PluginSettingTab {
     const editing = this.editing && categories.find(({ id }) => id === this.editing.id);
     if (editing) rows.get(editing.id).settingEl.after(this.buildEditor(editing));
     else this.editing = null;
+    /* An opened category moves to the top of the page, or its fields would
+       open out of sight below a row at the bottom. A closed one stays in
+       sight, though the page got shorter. */
+    const moved = this.reveal && rows.get(this.reveal.id);
+    if (moved) {
+      const block = this.reveal.open ? 'start' : 'nearest';
+      moved.settingEl.scrollIntoView({ block, behavior: this.reveal.open ? 'smooth' : 'auto' });
+    }
+    this.reveal = null;
     const owned = categories.filter((category) => category.own).length;
     ready.count.textContent = String(categories.length - owned);
     own.count.textContent = String(owned);
@@ -2970,13 +2979,15 @@ class CategorySettings extends PluginSettingTab {
     const row = new Setting(list).setName(nameOf(category));
     row.settingEl.addClass('tc-row');
     row.settingEl.prepend(previewTable(list.ownerDocument, category));
-    row.settingEl.toggleClass('is-editing', !!this.editing && this.editing.id === category.id);
-    row.addExtraButton((button) =>
+    const editing = !!this.editing && this.editing.id === category.id;
+    row.settingEl.toggleClass('is-editing', editing);
+    row.addExtraButton((button) => {
       button
         .setIcon('lucide-pencil')
         .setTooltip(TEXTS.edit)
-        .onClick(() => this.toggleEdit(category))
-    );
+        .onClick(() => this.toggleEdit(category));
+      button.extraSettingsEl.toggleClass('is-active', editing);
+    });
     row.addExtraButton((button) =>
       button
         .setIcon('lucide-copy')
@@ -3044,6 +3055,7 @@ class CategorySettings extends PluginSettingTab {
     this.editing = open
       ? null
       : { id: category.id, before: this.plugin.entries, name: nameOf(category), problem: '' };
+    this.reveal = { id: category.id, open: !open };
     this.drawLists();
   }
 
@@ -3056,13 +3068,15 @@ class CategorySettings extends PluginSettingTab {
     const id = newId(name);
     this.closeLines();
     this.editing = { id, before, name, problem: '' };
+    this.reveal = { id, open: true };
     if (!this.plugin.store([...before, { id, name, ...look }])) {
       this.editing = null;
+      this.reveal = null;
       return;
     }
     const input = this.containerEl.querySelector('.tc-editor input[type="text"]');
     if (input) {
-      input.focus();
+      input.focus({ preventScroll: true });
       input.select();
     }
   }
