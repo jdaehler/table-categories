@@ -64,7 +64,7 @@ The ready-made categories can be changed the same way. "Reset category" brings
 the original back. If you delete a category of your own, you are first told how
 many tables use it. They then look like plain tables.
 
-A category cannot be renamed yet.
+Categories of your own can be renamed in the settings, see below.
 
 ## Using your categories in another vault
 
@@ -74,6 +74,24 @@ in the same place. Tables you copy into that vault find their category there.
 
 If a category already exists in the other vault and looks different, you are
 asked which one to keep.
+
+## Settings
+
+Under Settings → Table Categories you see every category with the number of
+tables that use it, the ready-made ones and your own in two groups. Click the
+heading of a group to fold it. The question mark next to it opens a short guide.
+
+- The pencil opens a category below its row: colors of the header row and the
+  cells, header column, stripes and lines. Each click changes every table in
+  that category at once. "Cancel" brings back the look it had when you opened
+  it. Categories of your own can be renamed there too.
+- "New category" makes a blue one, and the copy symbol makes a category of your
+  own with the same look. Both open right away.
+- A ready-made category you have changed is marked "changed". The arrow brings
+  back its original look.
+- The trash can deletes a category of your own. You are told first how many
+  tables use it, and "Undo" brings it back.
+- "Copy" and "Paste" at the bottom work like the ones in the bar.
 
 ## What is stored in your notes
 
@@ -117,12 +135,12 @@ Download `main.js`, `manifest.json` and `styles.css` from the
 into `<vault>/.obsidian/plugins/table-categories/`, then turn the plugin on
 under Settings → Community plugins.
 
-It needs Obsidian 1.12.0 or newer.
+It needs Obsidian 1.12.4 or newer.
 
 ## Not tested yet
 
-The plugin was built and tested on a Mac and tried briefly on an iPhone. The
-tablet layout has only been checked on a Mac, not on an iPad. Windows, Linux and
+The plugin was built and tested on a Mac, tried on an iPad and briefly on an
+iPhone. The settings page has only been checked on a Mac. Windows, Linux and
 Android have not been tested.
 
 ## License
