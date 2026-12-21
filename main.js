@@ -115,7 +115,7 @@ const TEXTS_DE = {
     'Markiere Zellen einer Tabelle, dann erscheint über ihr die Leiste. Für eine einzelne Zelle klickst du hinein und dann auf das Paletten-Symbol an der Ecke der Tabelle.',
     'Die Symbole links formatieren die markierten Zellen. Fährst du mit dem Zeiger auf ein Symbol, siehst du seinen Namen.',
     'Der Knopf „Kategorie“ wählt das Aussehen der ganzen Tabelle. Änderst du eine Kategorie, folgen alle Tabellen darin.',
-    'Eine Kategorie änderst du an einer Tabelle: Aussehen anpassen, dann „Für alle übernehmen“. Bei einer fertigen holt der Rückpfeil hier ihr ursprüngliches Aussehen zurück.',
+    'Eine Kategorie änderst du hier mit dem Stift oder an einer Tabelle mit „Für alle übernehmen“. Bei einer fertigen holt der Rückpfeil ihr ursprüngliches Aussehen zurück.',
     'Eine eigene Kategorie speicherst du an einer Tabelle mit „Kategorie“ → „Als Kategorie speichern“.',
   ],
   help: 'Hilfe',
@@ -123,7 +123,10 @@ const TEXTS_DE = {
   readyTitle: 'Fertige Kategorien',
   ownTitle: 'Eigene Kategorien',
   changedBadge: 'geändert',
-  rename: 'Umbenennen',
+  edit: 'Bearbeiten',
+  editHead: 'Kopfzeile',
+  editCells: 'Zellen',
+  editOriginal: 'Ursprüngliches Aussehen',
   renamed: (old, name) => `„${old}“ heißt jetzt „${name}“.`,
   inTables: (count) =>
     count === 0 ? 'In keiner Tabelle' : `In ${count} ${count === 1 ? 'Tabelle' : 'Tabellen'}`,
@@ -229,7 +232,7 @@ const TEXTS_EN = {
     'Mark some cells of a table and the bar appears above it. For a single cell, click into it and then on the palette icon at the corner of the table.',
     'The symbols on the left format the marked cells. Rest the pointer on a symbol to see its name.',
     'The “Category” button sets the look of the whole table. Change a category and every table in it follows.',
-    'Change a category at a table: adjust the look, then choose “Apply to all”. For a ready-made one, the arrow here brings back its original look.',
+    'Change a category here with the pencil, or at a table with “Apply to all”. For a ready-made one, the arrow brings back its original look.',
     'To save a category of your own, go to a table and choose “Category” → “Save as category”.',
   ],
   help: 'Help',
@@ -237,7 +240,10 @@ const TEXTS_EN = {
   readyTitle: 'Ready-made categories',
   ownTitle: 'Your own categories',
   changedBadge: 'changed',
-  rename: 'Rename',
+  edit: 'Edit',
+  editHead: 'Header row',
+  editCells: 'Cells',
+  editOriginal: 'Original look',
   renamed: (old, name) => `“${old}” is now called “${name}”.`,
   inTables: (count) =>
     count === 0 ? 'In no table' : `In ${count} ${count === 1 ? 'table' : 'tables'}`,
@@ -403,6 +409,13 @@ function newId(name) {
 /* The look of a table or category, ready for data.json. */
 function pickLook(look) {
   return Object.fromEntries(LOOK_KEYS.filter((key) => look[key]).map((key) => [key, look[key]]));
+}
+
+/* The entry for data.json after a change to the look of a category. Its own
+   name comes along, a ready-made one is known by its id. */
+function editEntry(category, patch) {
+  const look = pickLook({ ...category, ...patch });
+  return { id: category.id, ...(category.own && category.name ? { name: category.name } : {}), ...look };
 }
 
 /* The new list with this entry in it, in its old place if it had one. */
@@ -2808,8 +2821,7 @@ class CategorySettings extends PluginSettingTab {
       const { list, count, end } = this.addGroup(title, how);
       return { list, count, line: this.addLine(end) };
     };
-    /* The ready-made ones are rarely needed here, so they start closed. */
-    const ready = section(TEXTS.readyTitle, { fold: 'closed', help: () => this.toggleHelp() });
+    const ready = section(TEXTS.readyTitle, { fold: 'open', help: () => this.toggleHelp() });
     const own = section(TEXTS.ownTitle, { fold: 'open' });
 
     const takeGroup = this.addGroup(TEXTS.takeTitle);
@@ -2903,6 +2915,7 @@ class CategorySettings extends PluginSettingTab {
   hide() {
     this.parts = null;
     this.help = null;
+    this.editing = null;
     this.lines = [];
     this.counting = null;
     this.containerEl.empty();
@@ -2920,6 +2933,9 @@ class CategorySettings extends PluginSettingTab {
       const where = category.own ? own : ready;
       rows.set(category.id, this.addRow(where, category));
     }
+    const editing = this.editing && categories.find(({ id }) => id === this.editing.id);
+    if (editing) rows.get(editing.id).settingEl.after(this.buildEditor(editing));
+    else this.editing = null;
     const owned = categories.filter((category) => category.own).length;
     ready.count.textContent = String(categories.length - owned);
     own.count.textContent = String(owned);
@@ -2938,6 +2954,13 @@ class CategorySettings extends PluginSettingTab {
     const row = new Setting(list).setName(nameOf(category));
     row.settingEl.addClass('tc-row');
     row.settingEl.prepend(previewTable(list.ownerDocument, category));
+    row.settingEl.toggleClass('is-editing', !!this.editing && this.editing.id === category.id);
+    row.addExtraButton((button) =>
+      button
+        .setIcon('lucide-pencil')
+        .setTooltip(TEXTS.edit)
+        .onClick(() => this.toggleEdit(category))
+    );
     if (category.changed) {
       row.nameEl.createSpan({ cls: 'tc-badge', text: TEXTS.changedBadge });
       row.addExtraButton((button) =>
@@ -2948,12 +2971,6 @@ class CategorySettings extends PluginSettingTab {
       );
     }
     if (category.own) {
-      row.addExtraButton((button) =>
-        button
-          .setIcon('lucide-pencil')
-          .setTooltip(TEXTS.rename)
-          .onClick(() => this.askName(line, category))
-      );
       row.addExtraButton((button) =>
         button
           .setIcon('lucide-trash-2')
@@ -2996,48 +3013,115 @@ class CategorySettings extends PluginSettingTab {
     this.fillCount(line, said, category.id, (count) => TEXTS.removeAsk(name, count));
   }
 
-  /* The id stays, so every table keeps its category. */
-  askName(line, category) {
-    const old = nameOf(category);
-    const input = this.containerEl.ownerDocument.createElement('input');
-    input.type = 'text';
-    input.maxLength = 40;
-    input.value = old;
-    input.setAttribute('aria-label', TEXTS.name);
-    const save = () => {
-      const name = input.value.trim().replace(/\s+/g, ' ');
-      const problem = nameProblem(name, category.id);
-      if (problem) {
-        said.textEl.textContent = problem;
-        input.focus();
-        return;
+  /* Opens the look of a category below its row, or closes it again. Every
+     click is saved at once and every table follows; "Cancel" brings back the
+     list from before. Opening another one keeps what was done. */
+  toggleEdit(category) {
+    const open = this.editing && this.editing.id === category.id;
+    this.closeLines();
+    this.editing = open
+      ? null
+      : { id: category.id, before: this.plugin.entries, name: nameOf(category), problem: '' };
+    this.drawLists();
+  }
+
+  buildEditor(category) {
+    const edit = this.editing;
+    const doc = this.containerEl.ownerDocument;
+    const el = doc.createElement('div');
+    el.className = 'tc-editor';
+    const preview = previewTable(doc, category);
+    preview.classList.add('tc-editor-preview');
+    el.appendChild(preview);
+    let problemEl = null;
+    if (category.own) {
+      new Setting(el).setName(TEXTS.name).addText((text) => {
+        text.setValue(edit.name).onChange((value) => {
+          edit.name = value;
+          edit.problem = '';
+          problemEl.textContent = '';
+        });
+        text.inputEl.maxLength = 40;
+        /* Only Enter: Escape belongs to Obsidian, it closes the settings. */
+        text.inputEl.addEventListener('keydown', (evt) => {
+          if (evt.isComposing || evt.key !== 'Enter') return;
+          evt.preventDefault();
+          this.finishEdit(category);
+        });
+      });
+    }
+    const colors = (label, area, names) => {
+      const setting = new Setting(el).setName(label);
+      setting.settingEl.addClass('tc-colors');
+      for (const name of names) {
+        const plain = name === 'none';
+        const swatch = setting.controlEl.createEl('button', {
+          cls: ['tc-swatch', plain ? 'tc-swatch-none' : `tc-swatch-bg-${name}`],
+        });
+        swatch.setAttribute('aria-label', plain ? TEXTS.noColor : TEXTS[name]);
+        if (plain) setIcon(swatch, 'lucide-x');
+        swatch.toggleClass('is-active', category[area] === name);
+        swatch.addEventListener('click', () => this.changeLook(category, { [area]: name }));
       }
-      line.close();
-      const before = this.plugin.entries;
-      const entry = before.find((one) => one && one.id === category.id);
-      if (name === old || !entry) return;
-      if (!this.plugin.store(putEntry(before, { ...entry, name }))) return;
-      line.tell({ text: TEXTS.renamed(old, name), actions: [line.undo(before)] });
     };
-    input.addEventListener('input', () => {
-      said.textEl.textContent = '';
-    });
-    input.addEventListener('keydown', (evt) => {
-      if (evt.isComposing || !['Enter', 'Escape'].includes(evt.key)) return;
-      evt.preventDefault();
-      evt.stopPropagation();
-      if (evt.key === 'Enter') save();
-      else line.close();
-    });
-    const said = line.say({
-      input,
-      actions: [
-        { label: TEXTS.save, onClick: save },
-        { label: TEXTS.cancel, onClick: () => line.close() },
-      ],
-    });
-    input.focus();
-    input.select();
+    colors(TEXTS.editHead, 'head', ['none', ...SOLID, ...SOFT]);
+    colors(TEXTS.editCells, 'body', ['none', ...SOFT]);
+    for (const key of Object.keys(SWITCHES)) {
+      new Setting(el)
+        .setName(TEXTS[key])
+        .setDesc(TEXTS[`${key}Hint`])
+        .addToggle((toggle) =>
+          toggle.setValue(!!category[key]).onChange((on) => this.changeLook(category, { [key]: on }))
+        );
+    }
+    const foot = el.createDiv({ cls: 'tc-editor-foot' });
+    problemEl = foot.createSpan({ cls: 'tc-editor-problem', text: edit.problem });
+    if (category.changed) {
+      foot.createEl('button', { text: TEXTS.editOriginal }).addEventListener('click', () => {
+        this.plugin.store(dropEntry(this.plugin.entries, category.id));
+      });
+    }
+    foot.createEl('button', { text: TEXTS.cancel }).addEventListener('click', () => this.cancelEdit());
+    const done = foot.createEl('button', { cls: 'mod-cta', text: TEXTS.done });
+    done.addEventListener('click', () => this.finishEdit(category));
+    edit.showProblem = (text) => {
+      edit.problem = text;
+      problemEl.textContent = text;
+    };
+    return el;
+  }
+
+  changeLook(category, patch) {
+    this.plugin.store(putEntry(this.plugin.entries, editEntry(category, patch)));
+  }
+
+  cancelEdit() {
+    const { before } = this.editing;
+    this.editing = null;
+    if (before === this.plugin.entries) this.drawLists();
+    else this.plugin.store(before);
+  }
+
+  /* The id stays when the name changes, so every table keeps its category. */
+  finishEdit(category) {
+    const edit = this.editing;
+    const old = nameOf(category);
+    const name = category.own ? edit.name.trim().replace(/\s+/g, ' ') : old;
+    const problem = category.own ? nameProblem(name, category.id) : '';
+    if (problem) {
+      edit.showProblem(problem);
+      return;
+    }
+    this.editing = null;
+    const before = this.plugin.entries;
+    const entry = before.find((one) => one && one.id === category.id);
+    if (name === old || !entry) {
+      this.drawLists();
+      return;
+    }
+    if (!this.plugin.store(putEntry(before, { ...entry, name }))) return;
+    const { line } = this.parts.own;
+    line.tell({ text: TEXTS.renamed(old, name), actions: [line.undo(before)] });
   }
 
   /* The number of tables takes a moment, the rest of the line does not wait. */

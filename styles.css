@@ -620,6 +620,73 @@ body {
   margin-top: var(--size-4-4);
 }
 
+/* The look of one category, open below its row. */
+.tc-settings .tc-row.is-editing {
+  background-color: var(--background-modifier-hover);
+}
+
+.tc-settings .tc-editor {
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-3);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.tc-settings .tc-editor .setting-item {
+  padding-inline: 0;
+  border-top: none;
+}
+
+.tc-settings .tc-editor-preview {
+  width: 144px;
+  margin-block: var(--size-4-2);
+}
+
+.tc-settings .tc-editor-preview :is(th, td) {
+  height: 18px;
+}
+
+/* Both rows of colours start at the same place. */
+.tc-settings .tc-colors .setting-item-info {
+  flex: 0 0 120px;
+}
+
+.tc-settings .tc-colors .setting-item-control {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--size-2-2);
+}
+
+.tc-settings .tc-colors button.tc-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-muted);
+  background-color: var(--tc-bg, transparent);
+  border: var(--border-width) solid var(--background-modifier-border-hover);
+  box-shadow: none;
+}
+
+.tc-settings .tc-colors button.tc-swatch:hover,
+.tc-settings .tc-colors button.tc-swatch.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.tc-settings .tc-editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}
+
+.tc-settings .tc-editor-problem {
+  margin-inline-end: auto;
+  color: var(--text-error);
+}
+
 .tc-settings .tc-row .tc-preview {
   flex: none;
   width: 48px;
