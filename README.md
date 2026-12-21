@@ -150,4 +150,5 @@ Android have not been tested.
 MIT, see [LICENSE](LICENSE).
 
 Author: ARPMAN
+
 Built with AI assistance.
