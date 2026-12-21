@@ -137,7 +137,14 @@ Download `main.js`, `manifest.json` and `styles.css` from the
 into `<vault>/.obsidian/plugins/table-categories/`, then turn the plugin on
 under Settings → Community plugins.
 
-It needs Obsidian 1.12.4 or newer.
+## Requirements
+
+Obsidian 1.12.4 or newer. Works on desktop and mobile.
+
+## Changes
+
+What each version brought is on the
+[releases page](https://github.com/jdaehler/table-categories/releases).
 
 ## License
 
