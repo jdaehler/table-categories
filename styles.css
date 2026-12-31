@@ -242,9 +242,7 @@ body {
   padding: var(--size-2-2) var(--size-4-2);
 }
 
-/* A box of its own that wraps like the bar, not "display: contents", which
-   Obsidian's review flags for older versions. Measured on 2026-12-21: every
-   button stays where it was, at every width. */
+/* A box of its own that wraps like the bar around it. */
 .tc-bar-row {
   display: flex;
   flex-wrap: wrap;
@@ -365,9 +363,9 @@ body {
   max-width: 96px;
 }
 
-/* The line for questions and answers. In the accent colour, because in the
-   colour of the bar it was lost against the note behind it. A little darker
-   than that and with plain white, or the text would be hard to read. */
+/* The line for questions and answers. In the accent colour, so that it stands
+   out against the note behind it. A little darker than that and with plain
+   white, or the text would be hard to read. */
 .tc-note {
   position: fixed;
   z-index: 2;
@@ -495,7 +493,7 @@ body {
 }
 
 /* On a phone the bar is a single row that moves sideways under the finger. In
-   several rows it left hardly anything of the note above the keyboard. */
+   several rows it would leave hardly any of the note above the keyboard. */
 .is-phone .tc-bar {
   flex-wrap: nowrap;
   padding-inline: 0;

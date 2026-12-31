@@ -19,8 +19,8 @@ Rest the pointer on a symbol to see its name. The symbols on the left work on
 the cells you marked:
 
 - background color and text color
-- bold and italic; header cells are bold anyway, there the bold button makes the
-  text normal
+- bold and italic; in most themes header cells are bold anyway, there the bold
+  button makes the text normal
 - align left, centered or right, always for the whole column
 - clear the formatting, which removes the colors, bold and italic
 - paint the format of one cell onto others with the brush, in any table of the
@@ -29,7 +29,8 @@ the cells you marked:
 The button next to them shows the category of the table, for example
 "Category: Sand". It opens the categories described below.
 
-The eraser at the end clears the formatting of the whole table. If that was a
+The eraser at the end turns the whole table back into a plain one. It also
+removes the category, the column widths and the alignment. If that was a
 mistake, click "Undo" in the line that appears.
 
 ![The bar above a table, with the colors open](screenshots/bar.png)
@@ -79,7 +80,8 @@ asked which one to keep.
 
 Under Settings → Table Categories you see every category with the number of
 tables that use it, the ready-made ones and your own in two groups. Click the
-heading of a group to fold it. The question mark next to it opens a short guide.
+heading of a group to fold it. The question mark next to "Ready-made categories"
+opens a short guide.
 
 ![The settings page with the ready-made categories and one of your own](screenshots/settings.png)
 
@@ -110,7 +112,8 @@ plugin also hides them while you edit a cell. Because the comment is part of
 the cell, it moves along when you sort the table or move rows and columns.
 
 Bold, italic and alignment are ordinary Markdown and stay without the plugin.
-Colors, stripes, lines, column widths and a header that is not bold need it.
+Colors, the header column, stripes, lines, column widths and a header that is
+not bold need it.
 
 The category of a table is stored in its header row. If you delete the column
 that holds it, the table loses its category.
@@ -120,8 +123,15 @@ that holds it, the table loses its category.
 The plugin makes no network requests. There is no telemetry and no account.
 
 Your categories are stored in `data.json` in the plugin's folder inside your
-vault. When you change or delete a category, the plugin counts the tables that
-use it, and for that it reads the notes in your vault that contain a table.
+vault.
+
+To show the look of your tables, the plugin reads the notes you have open, and
+a note you export as a PDF.
+
+It also counts how many tables use a category, while its settings are open and
+when you change, reset or delete a category at a table. For that it goes
+through the notes you have open and all notes in your vault that contain a
+table.
 
 The clipboard is used only when you click "Copy" or "Paste". If it holds
 anything other than copied categories, the plugin says so and does nothing.

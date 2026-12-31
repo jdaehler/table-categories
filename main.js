@@ -20,8 +20,8 @@
  * Backspace lands: correcting the last letter of a cell would otherwise
  * take the hidden mark with it.
  *
- * Bold and alignment are ordinary Markdown instead (**text**, :---:), so they
- * survive without this plugin.
+ * Bold, italic and alignment are ordinary Markdown instead (**text**, *text*,
+ * :---:), so they survive without this plugin.
  *
  * "tc" keeps these marks apart from other plugins' comments.
  */
@@ -732,10 +732,9 @@ function splitRow(line) {
 
 const SEPARATOR_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
-/* The table whose header is line "start" (0-based), or null. The rule for
-   where it ends is Obsidian's own, read in its 1.15.1 code: a line without
-   a pipe ends it, and so does a switch between lines with and without a
-   leading pipe. */
+/* The table whose header is line "start" (0-based), or null. It ends where
+   Obsidian ends it too: at a line without a pipe, and at a switch between
+   lines with and without a leading pipe. */
 function parseTableAt(getLine, count, start) {
   if (start < 0 || start + 1 >= count) return null;
   const header = getLine(start);
@@ -2734,7 +2733,8 @@ class TableWatcher {
 /* Shared by the bar and the settings                                  */
 /* ------------------------------------------------------------------ */
 
-/* A real table of three by three, dressed like the ones in the note. */
+/* A real table with a header, three rows and three columns, dressed like the
+   ones in the note. */
 function previewTable(doc, category) {
   const tableEl = doc.createElement('table');
   tableEl.className = 'tc-preview';
@@ -2812,9 +2812,8 @@ async function pasteFromClipboard(plugin, line) {
 /* Settings: how to start, the categories, taking them along           */
 /* ------------------------------------------------------------------ */
 
-/* Everything here can also be done at a table. The page is there so that it
-   can be found at all: a new user looks under Settings first. Colors are set
-   at a table, where the result is in sight. */
+/* Most of this can also be done at a table. The page is there so that it can
+   be found at all: a new user looks under Settings first. */
 class CategorySettings extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -2909,7 +2908,7 @@ class CategorySettings extends PluginSettingTab {
   }
 
   /* How to start, at the top and closed until the question mark opens it:
-     spelled out on the page it took more room than the categories. */
+     spelled out on the page it takes more room than the categories. */
   addHelp() {
     const el = this.containerEl.createDiv({ cls: 'tc-help' });
     el.createDiv({ cls: 'tc-help-title', text: TEXTS.startTitle });

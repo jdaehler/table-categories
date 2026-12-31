@@ -34,9 +34,8 @@ Pull requests for a new language are welcome.
 For anything larger than a typo, open an issue first so we can agree on the
 approach before you spend time on it.
 
-There is no build step. `main.js` is plain JavaScript and ships as it is. The
-tests are not part of this repository. Say in the pull request what you
-tried, and they will be run for you.
+There is no build step. `main.js` is plain JavaScript and ships as it is. Say
+in the pull request what you tried, and in which version of Obsidian.
 
 ## What must not change
 
