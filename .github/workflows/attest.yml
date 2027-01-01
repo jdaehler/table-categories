@@ -1,0 +1,35 @@
+name: Attest release assets
+
+# Proves that the released main.js, manifest.json and styles.css are the
+# files that sit in this repository at the release tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release to attest
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+  attestations: write
+
+jobs:
+  attest:
+    # Pinned rather than ubuntu-latest, so that a newer system is a change
+    # in this file and not a surprise at a release.
+    runs-on: ubuntu-26.04
+    steps:
+      # v7 runs on Node.js 24.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
